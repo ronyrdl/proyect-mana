@@ -19,13 +19,14 @@ async function cargarEstadisticasGraficos() {
                 datasets: [{
                     label: 'Cantidad vendida',
                     data: cantidades,
-                    backgroundColor: '#4bc0c0'
+                    backgroundColor: '#facc15',
+                    borderRadius: 6
                 }]
             },
             options: {
                 responsive: true,
                 plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true } }
+                scales: { y: { beginAtZero: true, ticks: { color: '#a16207' } } }
             }
         });
 
@@ -46,7 +47,7 @@ async function cargarEstadisticasGraficos() {
                         prod.cantidad,
                         stats.total_pedidos - prod.cantidad
                     ],
-                    backgroundColor: ['#ffcd56', '#2a2a2a']
+                    backgroundColor: ['#fef9c3', '#eab308']
                 }]
             },
             options: { responsive: true }
@@ -61,7 +62,7 @@ async function cargarEstadisticasGraficos() {
                         stats.metodos_pago.efectivo,
                         stats.metodos_pago.transferencia
                     ],
-                    backgroundColor: ['#36a2eb', '#4bc0c0']
+                    backgroundColor: ['#fef9c3', '#fde047']
                 }]
             },
             options: { responsive: true }

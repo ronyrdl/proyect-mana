@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // ✅ Login OK
             localStorage.setItem("admin", JSON.stringify(data.admin));
+            localStorage.setItem("token", data.token);
             window.location.href = "/html/bienvenido.html";
         })
         .catch(() => {

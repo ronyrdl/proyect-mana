@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!Array.isArray(productos) || productos.length === 0) {
                 contenedor.innerHTML = `
-                    <p class="text-center text-muted">
+                    <p class="text-center text-zinc-400">
                         No hay productos en esta categoría.
                     </p>`;
                 return;
@@ -25,12 +25,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 card.className = "col";
 
                 card.innerHTML = `
-                    <div class="card h-100 bg-dark text-white border-0 shadow">
-                        <div class="card-body text-center">
-                            <h5 class="card-title text-carts">${prod.nombre}</h5>
-                            <p class="card-text">${prod.descripcion || ''}</p>
-                            <p class="fw-bold text-white">$${prod.precio}</p>
-                        </div>
+                    <div class="mana-card">
+                        <h5>${prod.nombre}</h5>
+                        <p>${prod.descripcion || ''}</p>
+                        <p class="precio">$${prod.precio}</p>
                     </div>
                 `;
 
@@ -40,7 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             console.error("Error al cargar productos:", error);
             contenedor.innerHTML = `
-                <p class="text-center text-danger">
+                <p class="text-center text-red-400">
                     Error al cargar los productos.
                 </p>`;
         }

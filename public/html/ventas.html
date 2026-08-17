@@ -1,80 +1,36 @@
+<!DOCTYPE html>
 <html lang="es">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pedidos</title>
-    <link rel="icon" href="../img/mana.png" type="image/png">
-    <link rel="stylesheet" href="../css/bootstrap.css">
-    <style>
-        body {
-            background-color: #121212;
-            color: #fff;
-            font-family: 'Segoe UI', sans-serif;
-        }
-
-        .tabla-container {
-            width: 95%;
-            margin: 40px auto;
-            border-radius: 15px;
-            overflow: hidden;
-            box-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
-            background-color: #1e1e1e;
-        }
-
-        table {
-            width: 100%;
-            font-size: 1.05rem;
-        }
-
-        thead {
-            background-color: #343a40;
-            color: #f8f9fa;
-            font-size: 1.1rem;
-        }
-
-        tbody tr:hover {
-            background-color: #2a2a2a;
-            transition: 0.3s;
-        }
-
-        th, td {
-            padding: 15px;
-            text-align: center;
-            vertical-align: middle;
-        }
-
-        h4 {
-            font-size: 1.8rem;
-            font-weight: bold;
-            margin-bottom: 20px;
-        }
-
-        .btn {
-            font-size: 1rem;
-            padding: 8px 16px;
-        }
-    </style>
+    <title>Total de Ventas</title>
+    <link rel="icon" href="../img/logo-mana.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/tailwind.css">
+    <script src="../js/auth.js"></script>
 </head>
 
-<body>
-    <div class="text-end p-3">
-        <a href="./bienvenido.html" class="btn btn-secondary me-2">Volver</a>
-        <a href="../index.html" class="btn btn-secondary">Cerrar sesión</a>
+<body class="bg-amber-50 text-stone-900 antialiased min-h-screen">
+    <div class="text-right p-4 flex justify-end gap-2 max-w-6xl mx-auto">
+        <a href="./bienvenido.html" class="mana-btn mana-btn-sm">Volver</a>
+        <a href="../index.html" onclick="cerrarSesion()" class="mana-btn mana-btn-sm">Cerrar sesión</a>
     </div>
 
-<div class="tabla-container">
-        <div class="d-flex justify-content-between mb-3 px-4">
-    <button id="btnReiniciar" class="btn btn-danger">Eliminar pedidos</button>
-    <button id="btnPDF" class="btn btn-success">Descargar PDF</button>
-        </div>
     <div class="text-center mt-4">
-        <img src="../img/mana.png" alt="logo" style="width: 220px; height: auto; margin-bottom: 15px;">
-        <h4>Listado de Pedidos</h4>
+        <img src="../img/logo-mana.png" alt="Maná" class="w-44 h-auto mx-auto mb-4 object-contain">
+        <h4 class="font-display font-bold text-3xl">Listado de Pedidos</h4>
     </div>
 
-    <div class="tabla-container">
-        <table class="table table-dark table-striped table-bordered align-middle">
+    <div class="mana-table-wrap">
+        <div class="flex justify-between items-center px-6 py-4 gap-2 flex-wrap">
+            <button id="btnReiniciar" class="mana-btn mana-btn-danger">Eliminar pedidos</button>
+            <button id="btnPDF" class="mana-btn mana-btn-ok">Descargar PDF</button>
+        </div>
+
+        <table class="mana-table">
             <thead>
                 <tr>
                     <th>ID Pedido</th>
@@ -91,18 +47,15 @@
             </thead>
             <tbody id="tablaPedidos">
                 <tr>
-                    <td colspan="11">Cargando pedidos...</td>
+                    <td colspan="11" class="text-stone-600 py-8">Cargando pedidos...</td>
                 </tr>
             </tbody>
         </table>
     </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.7.0/jspdf.plugin.autotable.min.js"></script>
 
-
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.7.0/jspdf.plugin.autotable.min.js"></script>
     <script src="../js/ventas.js"></script>
 </body>
 
 </html>
-
-

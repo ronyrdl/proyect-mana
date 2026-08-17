@@ -1,48 +1,45 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inicio Maná </title>
-    <link rel="icon" href="./img/mana.png" type="image/png">
-    <link rel="stylesheet" href="./css/bootstrap.css">
+    <title>Inicio Maná</title>
+    <link rel="icon" href="./img/logo-mana.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/tailwind.css">
 </head>
 
-<body class="bg-dark">
-    <div class="container w-75 mt-5 rounded-4 shadow-lg p-0 overflow-hidden">
-        <div class="row g-0">
-            <div class="col-lg-6 d-none d-lg-block">
-                <img src="./img/mana.png" class="img-fluid w-100 h-100 object-fit-cover" alt="fondo">
+<body class="bg-amber-50 text-stone-900 antialiased min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-4xl grid lg:grid-cols-2 rounded-3xl overflow-hidden mana-panel">
+        <div class="hidden lg:flex items-center justify-center  p-8 border-r border-amber-200">
+            <img src="./img/logo-mana.png" alt="Maná" class="w-72 h-auto object-contain drop-shadow-2xl">
+        </div>
+        <div class="p-8 lg:p-12 bg-white">
+            <div class="text-right mb-6">
+                <img src="./img/logo-mana.png" width="60" alt="Maná" class="inline-block">
             </div>
-            <div class="col-lg-6 bg-color-of-form p-5">
-                <div class="text-end">
-                    <img src="img/mana.png" width="60" alt="">
+            <h2 class="font-display font-bold text-3xl text-center mb-2">Bienvenido</h2>
+            <p class="text-stone-500 text-center mb-8 font-display italic text-lg">Guardaos nuestros corazones con diligencia</p>
+            <form id="loginForm" action="#">
+                <div class="mb-5">
+                    <label for="username" class="mana-label">Usuario</label>
+                    <input type="text" class="mana-input" id="username" placeholder="Ingrese su usuario" required>
                 </div>
-                <h2 class="fw-bold text-center py-5 text-dark ">Bienvenido</h2>
-                <h3 class="text-dark">Guardaos nuestro corazones con diligencia</h3>
-                <form id="loginForm" action="#">
-                    <div class="mb-4">
-                        <label for="username" class="form-label text-dark">Usuario</label>
-                        <input type="text" class="form-control rounded-pill border-dark" id="username"
-                            placeholder="Ingrese su usuario" required>
-                    </div>
-                    <div class="mb-4">
-                        <label for="password" class="form-label text-dark">Contraseña</label>
-                        <input type="password" class="form-control rounded-pill border-dark" id="password"
-                            placeholder="Ingrese su contraseña" required>
-                    </div>
-                    <div class="mb-4 form-check">
-                        <input type="checkbox" class="form-check-input" id="showPassword">
-                        <label class="form-check-label text-dark" for="showPassword">
-                            Mostrar contraseña
-                        </label>
-                    </div>
-                    <div class="d-grid">
-                        <button type="submit" class="btn btn-sign rounded-pill text-white">Iniciar Sesión</button>
-                    </div>
-                </form>
-            </div>
+                <div class="mb-5">
+                    <label for="password" class="mana-label">Contraseña</label>
+                    <input type="password" class="mana-input" id="password" placeholder="Ingrese su contraseña" required>
+                </div>
+                <div class="mb-6 flex items-center gap-2">
+                    <input type="checkbox" id="showPassword" class="w-4 h-4 rounded border-amber-300 bg-amber-100 accent-zinc-300 cursor-pointer">
+                    <label for="showPassword" class="text-stone-500 text-sm cursor-pointer select-none">Mostrar contraseña</label>
+                </div>
+                <div class="w-full">
+                    <button type="submit" class="mana-btn w-full text-base py-3">Iniciar Sesión</button>
+                </div>
+            </form>
         </div>
     </div>
     <script src="./js/login.js"></script>

@@ -1,36 +1,40 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bienvenido Mana</title>
-    <link rel="icon" href="../img/mana.png" type="image/png">
-    <link rel="stylesheet" href="../css/bootstrap.css">
+    <link rel="icon" href="../img/logo-mana.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/tailwind.css">
+    <script src="../js/auth.js"></script>
 </head>
-<body class="bg-dark">
-    <div class="container w-75 mt-5 rounded-4 shadow-lg p-0 overflow-hidden bg-color-of-body">
-        <div class="text-end p-3">
-            <a href="../index.html">
-                <button type="button" class="btn btn-secondary text-white">Cerrar sesión</button>
-            </a>
+
+<body class="bg-amber-50 text-stone-900 antialiased min-h-screen">
+    <div class="max-w-4xl mx-auto mt-10 rounded-3xl overflow-hidden mana-panel">
+        <div class="text-right p-4">
+            <a href="../index.html" onclick="cerrarSesion()" class="mana-btn mana-btn-sm">Cerrar sesión</a>
         </div>
 
-        <div class="d-flex flex-column justify-content-center align-items-center p-5" style="min-height: 400px;">
-            <img src="../img/mana.png" alt="logo" class="mb-3" style="width: 200px; height: auto;">
-            <h1 id="resultado"class="fw-bold text-center text-white"></h1>
-            <h4 class="py-2 text-center text-white">Por favor elija qué hacer</h4>
-            
-            <div class="d-flex flex-wrap justify-content-center gap-3 mt-3 w-100">
-                <a href="./menu.html" class="btn btn-sign btn-custom text-white fw-semibold py-3 px-4 flex-fill text-center fs-4 fw-bold" style="max-width: 200px;">Ver menú</a>
-                <a href="./pedidos.html" class="btn btn-sign btn-custom text-white fw-semibold py-3 px-4 flex-fill text-center fs-4 fw-bold" style="max-width: 200px;">Ver pedidos</a>
-                <a href="./ventas.html" class="btn btn-sign btn-custom text-white fw-semibold py-3 px-4 flex-fill text-center fs-4 fw-bold" style="max-width: 200px;">Total de ventas</a>
-                <a href="./activa.html" class="btn btn-sign btn-custom text-white fw-semibold py-3 px-4 flex-fill text-center fs-4 fw-bold" style="max-width: 200px;">Act/Des categorias</a>
-               <a href="./menu-pd.html" class="btn btn-sign btn-custom text-white fw-semibold py-3 px-4 flex-fill text-center fs-4 fw-bold" style="max-width: 200px;">Hacer pedidos</a>
-                <a href="./estadisticas.html" class="btn btn-sign btn-custom text-white fw-semibold py-3 px-4 flex-fill text-center fs-4 fw-bold" style="max-width: 200px;">Estadisticas</a>
-            </div>
+        <div class="flex flex-col justify-center items-center p-8 lg:p-12 text-center">
+            <img src="../img/logo-mana.png" alt="Maná" class="w-52 h-auto mb-6 object-contain drop-shadow-2xl">
+            <h1 id="resultado" class="font-display font-bold text-4xl text-stone-900"></h1>
+            <h4 class="text-stone-500 font-display italic text-xl mt-2 mb-8">Por favor elija qué hacer</h4>
+
+            <div class="flex flex-wrap justify-center gap-4 w-full max-w-3xl">
+                <a href="./menu.html" class="mana-btn flex-1 text-lg py-4 min-w-[190px]">Ver menú</a>
+                <a href="./pedidos.html" class="mana-btn flex-1 text-lg py-4 min-w-[190px]">Ver pedidos</a>
+                <a href="./ventas.html" class="mana-btn flex-1 text-lg py-4 min-w-[190px]">Total de ventas</a>
+                <a href="./activa.html" class="mana-btn flex-1 text-lg py-4 min-w-[190px]">Act/Des categorías</a>
+                <a href="./menu-pd.html" class="mana-btn flex-1 text-lg py-4 min-w-[190px]">Hacer pedidos</a>
+                <a href="./estadisticas.html" class="mana-btn flex-1 text-lg py-4 min-w-[190px]">Estadísticas</a>
             </div>
         </div>
     </div>
     <script src="../js/nombres.js"></script>
 </body>
+
 </html>

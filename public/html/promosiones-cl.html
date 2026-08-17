@@ -1,32 +1,30 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Promociones</title>
-    <link rel="icon" href="../img/mana.png" type="image/png">
-    <link rel="stylesheet" href="../css/bootstrap.css">
+    <link rel="icon" href="../img/logo-mana.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/tailwind.css">
+    <script src="../js/auth.js"></script>
 </head>
 
-<body class="bg-dark">
-    <div class="container w-75 mt-5 rounded-4 shadow-lg p-0 overflow-hidden bg-color-of-body">
-        <div class="text-end p-3">
-            <a href="./menu-cl.html">
-                <button type="button" class="btn btn-secondary text-white">Volver</button>
-            </a>
-            
+<body class="bg-amber-50 text-stone-900 antialiased min-h-screen">
+    <div class="max-w-5xl mx-auto mt-10 rounded-3xl overflow-hidden mana-panel">
+        <div class="text-right p-4">
+            <a href="./menu-pd.html" class="mana-btn mana-btn-sm">Volver</a>
         </div>
 
-        <div class="d-flex flex-column justify-content-center align-items-center p-5" style="min-height: 400px;">
-            <img src="../img/mana.png" alt="logo" style="width: 200px; height: auto; margin-bottom: 20px;">
+        <div class="flex flex-col justify-center items-center p-6 lg:p-10">
+            <img src="../img/logo-mana.png" alt="Maná" class="w-40 h-auto mb-6 object-contain">
+            <div class="py-5 w-full">
+                <h1 class="text-center mb-6 font-display font-bold text-3xl text-stone-900">Promociones</h1>
 
-            <div class="container py-5">
-                <h1 class="text-center mb-5 text-white">Promociones</h1>
-
-                <div id="menu" class="row row-cols-1 row-cols-md-3 g-4">
-
-                </div>
+                <div id="menu" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-4"></div>
             </div>
         </div>
     </div>

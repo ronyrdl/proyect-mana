@@ -19,14 +19,14 @@ document.addEventListener('DOMContentLoaded', () => {
             position: fixed;
             top: 20px;
             right: -300px;
-            background: #28a745;
-            color: white;
+            background: linear-gradient(135deg, #fde047, #eab308);
+            color: #1c1917;
             padding: 12px 18px;
-            border-radius: 10px;
+            border-radius: 12px;
             font-size: 16px;
             font-weight: bold;
             z-index: 9999;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
             transition: all .3s ease;
         }
         .noti-flotante.mostrar {
@@ -63,22 +63,22 @@ document.addEventListener('DOMContentLoaded', () => {
         carritoContainer.innerHTML = '';
 
         if (carrito.productos.length === 0) {
-            carritoContainer.innerHTML = '<p class="text-center">Carrito vacío</p>';
+            carritoContainer.innerHTML = '<p class="text-center text-zinc-400">Carrito vacío</p>';
             totalTexto.textContent = '';
             return;
         }
 
         carrito.productos.forEach((p, i) => {
             const div = document.createElement('div');
-            div.className = 'd-flex justify-content-between align-items-center border-bottom py-2';
+            div.className = 'flex justify-between items-center border-b border-zinc-800 py-3';
 
             div.innerHTML = `
                 <span>${p.nombre} - $${p.precio}</span>
                 <div>
-                    <button class="btn btn-sm btn-light" onclick="cambiarCantidad(${i}, -1)">-</button>
+                    <button class="mana-btn mana-btn-sm" onclick="cambiarCantidad(${i}, -1)">-</button>
                     <span class="mx-2">${p.cantidad}</span>
-                    <button class="btn btn-sm btn-light" onclick="cambiarCantidad(${i}, 1)">+</button>
-                    <button class="btn btn-sm btn-danger" onclick="eliminarProducto(${i})">X</button>
+                    <button class="mana-btn mana-btn-sm" onclick="cambiarCantidad(${i}, 1)">+</button>
+                    <button class="mana-btn mana-btn-sm mana-btn-danger" onclick="eliminarProducto(${i})">X</button>
                 </div>
             `;
 

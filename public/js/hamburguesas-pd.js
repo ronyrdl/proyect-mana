@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             contenedor.innerHTML = "";
 
             if (!productos.length) {
-                contenedor.innerHTML = `<p class="text-center text-muted">No hay productos.</p>`;
+                contenedor.innerHTML = `<p class="text-center text-zinc-400">No hay productos.</p>`;
                 return;
             }
 
@@ -62,18 +62,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 card.className = "col";
 
                 card.innerHTML = `
-                    <div class="card h-100 bg-dark text-white border-0 shadow">
-                        <div class="card-body text-center">
-                            <h5 class="card-title">${prod.nombre}</h5>
-                            <p>${prod.descripcion || ""}</p>
-                            <p class="fw-bold">$${prod.precio}</p>
-                            <button class="btn btn-warning agregar"
-                                data-id="${prod.id}"
-                                data-nombre="${prod.nombre}"
-                                data-precio="${prod.precio}">
-                                Agregar
-                            </button>
-                        </div>
+                    <div class="mana-card">
+                        <h5>${prod.nombre}</h5>
+                        <p>${prod.descripcion || ""}</p>
+                        <p class="precio">$${prod.precio}</p>
+                        <button class="mana-btn agregar"
+                            data-id="${prod.id}"
+                            data-nombre="${prod.nombre}"
+                            data-precio="${prod.precio}">
+                            Agregar
+                        </button>
                     </div>
                 `;
 
@@ -93,7 +91,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         } catch (error) {
             console.error(error);
-            contenedor.innerHTML = `<p class="text-danger text-center">Error cargando productos</p>`;
+            contenedor.innerHTML = `<p class="text-red-400 text-center">Error cargando productos</p>`;
         }
     };
 
@@ -106,15 +104,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 // ===================================================
 function actualizarContadorCarrito() {
     const carrito = JSON.parse(localStorage.getItem("carrito_actual")) || { productos: [] };
-    const contador = document.getElementById("contador-carrito");
+    const contador = document.getElementById("cart-count");
 
     if (!contador) return;
 
-    if (carrito.productos.length > 0) {
-        const total = carrito.productos.reduce((s, p) => s + p.cantidad, 0);
-        contador.textContent = total;
-        contador.style.display = "inline";
-    } else {
-        contador.style.display = "none";
-    }
+    const total = carrito.productos.reduce((s, p) => s + p.cantidad, 0);
+    contador.textContent = total;
+    contador.style.display = total > 0 ? "inline-flex" : "none";
 }

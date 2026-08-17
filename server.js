@@ -1,7 +1,9 @@
 const express = require("express");
 const cors = require("cors");
 const sqlite3 = require("sqlite3").verbose();
+const jwt = require("jsonwebtoken");
 const DELETE_PIN = "1234"; // cámbialo a tu gusto
+const JWT_SECRET = "mana_secreto_cambiar"; // cámbialo a tu gusto
 const path = require("path");
 
 
@@ -10,6 +12,31 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
+
+
+// --------------------------------
+// MIDDLEWARE JWT (protege las rutas)
+// --------------------------------
+function autenticar(req, res, next) {
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : null;
+
+    if (!token) {
+        return res.status(401).json({
+            mensaje: "No autorizado: inicie sesión primero"
+        });
+    }
+
+    try {
+        const payload = jwt.verify(token, JWT_SECRET);
+        req.admin = payload;
+        next();
+    } catch (err) {
+        return res.status(401).json({
+            mensaje: "Sesión inválida o expirada"
+        });
+    }
+}
 
 
 // --------------------------------
@@ -118,16 +145,32 @@ app.post("/login", (req, res) => {
         }
 
         // ✅ Login exitoso (local)
+        const token = jwt.sign(
+            { id: admin.id, usuario: admin.usuario, nombre: admin.nombre },
+            JWT_SECRET,
+            { expiresIn: "12h" }
+        );
+
         res.json({
             mensaje: "Inicio de sesión exitoso",
-            admin
+            admin,
+            token
         });
+    });
+});
+// --------------------------------
+// VERIFICAR SESIÓN (JWT)
+// --------------------------------
+app.get("/verificar", autenticar, (req, res) => {
+    res.json({
+        mensaje: "Sesión válida",
+        admin: req.admin
     });
 });
 // --------------------------------
 // OBTENER USUARIOS (ADMIN)
 /// --------------------------------
-app.get("/usuarios", (req, res) => {
+app.get("/usuarios", autenticar, (req, res) => {
 
     const sql = "SELECT id, nombre, apellido, usuario FROM usuarios";
 
@@ -145,7 +188,7 @@ app.get("/usuarios", (req, res) => {
 // --------------------------------
 // OBTENER MENU
 // --------------------------------
-app.get("/menu", (req, res) => {
+app.get("/menu", autenticar, (req, res) => {
 
     const sql = `
         SELECT 
@@ -179,7 +222,7 @@ app.get("/menu", (req, res) => {
 // --------------------------------
 // OBTENER MENU POR CATEGORIA
 // --------------------------------
-app.get("/menu/:nombre_categoria", (req, res) => {
+app.get("/menu/:nombre_categoria", autenticar, (req, res) => {
     const { nombre_categoria } = req.params;
 
     const sql = `
@@ -216,7 +259,7 @@ app.get("/menu/:nombre_categoria", (req, res) => {
 // --------------------------------
 // OBTENER CATEGORIAS
 // --------------------------------
-app.get("/categorias", (req, res) => {
+app.get("/categorias", autenticar, (req, res) => {
 
     const sql = "SELECT id, nombre, activa FROM categorias ORDER BY id";
 
@@ -234,7 +277,7 @@ app.get("/categorias", (req, res) => {
 // --------------------------------
 // CREAR PEDIDO
 // --------------------------------
-app.post("/pedidos", (req, res) => {
+app.post("/pedidos", autenticar, (req, res) => {
     const {
         torre,
         apartamento,
@@ -308,7 +351,7 @@ app.post("/pedidos", (req, res) => {
 // --------------------------------
 // OBTENER PEDIDOS
 // --------------------------------
-app.get("/pedidos", (req, res) => {
+app.get("/pedidos", autenticar, (req, res) => {
 
     const sql = `
        SELECT 
@@ -347,7 +390,7 @@ ORDER BY p.fecha DESC
 // --------------------------------
 // ESTADISTICAS DEL DIA
 // --------------------------------
-app.get("/estadisticas_dia", (req, res) => {
+app.get("/estadisticas_dia", autenticar, (req, res) => {
 
     // 1️⃣ TOTAL DE PEDIDOS (REGISTROS)
     const totalPedidosSql = `
@@ -434,7 +477,7 @@ db.get(totalPedidosSql, [], (err, totalResult) => {
 // --------------------------------
 // ELIMINAR PEDIDO POR NUMERO
 // --------------------------------
-app.delete("/pedidos/eliminar_por_numero", (req, res) => {
+app.delete("/pedidos/eliminar_por_numero", autenticar, (req, res) => {
     const { numero_pedido, pin } = req.body;
 
     // 1️⃣ Validar PIN
@@ -474,7 +517,7 @@ app.delete("/pedidos/eliminar_por_numero", (req, res) => {
 // --------------------------------
 // ACTIVAR / DESACTIVAR CATEGORIA
 // --------------------------------
-app.put("/categorias/:id/estado", (req, res) => {
+app.put("/categorias/:id/estado", autenticar, (req, res) => {
     const { id } = req.params;
     const { activa } = req.body;
 
@@ -511,7 +554,7 @@ app.put("/categorias/:id/estado", (req, res) => {
         });
     });
 });
-app.delete("/pedidos/eliminar_todos", (req, res) => {
+app.delete("/pedidos/eliminar_todos", autenticar, (req, res) => {
     const sql = `DELETE FROM pedidos`;
 
     db.run(sql, function (err) {

@@ -12,7 +12,7 @@ async function cargarPedidos() {
 
         if (!Array.isArray(data) || data.length === 0) {
             tabla.innerHTML = `
-                <tr><td colspan="13">No hay pedidos registrados</td></tr>
+                <tr><td colspan="13" class="text-zinc-400 py-8">No hay pedidos registrados</td></tr>
             `;
             return;
         }
@@ -75,7 +75,7 @@ async function cargarPedidos() {
 
     } catch (error) {
         tabla.innerHTML = `
-            <tr><td colspan="13">Error cargando pedidos</td></tr>
+            <tr><td colspan="13" class="text-red-400 py-8">Error cargando pedidos</td></tr>
         `;
         console.error(error);
     }

@@ -1,157 +1,79 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Menu</title>
-    <link rel="icon" href="../img/mana.png" type="image/png">
-    <link rel="stylesheet" href="../css/bootstrap.css">
-    <style>
-       .neon-switch {
-    width: 55px;
-    height: 28px;
-    background-color: #000;
-    border-radius: 25px;
-    position: relative;
-    appearance: none;
-    cursor: pointer;
-    transition: 0.3s ease;
-
-    /* 🔥 Glow cuando está apagado (leve) */
-    box-shadow:
-        0 0 6px rgba(252, 76, 0, 0.4) inset,
-        0 0 10px rgba(252, 76, 0, 0.4);
-}
-
-.neon-switch:checked {
-    background-color: #fc4c00;
-
-    /* 🔥🔥 Glow MUY FUERTE al encender */
-    box-shadow:
-        0 0 15px #fc4c00,
-        0 0 30px #fc4c00,
-        0 0 45px rgba(252, 76, 0, 0.8),
-        0 0 60px rgba(252, 76, 0, 0.6) inset;
-}
-
-.neon-switch::before {
-    content: "";
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    width: 20px;
-    height: 20px;
-    background: white;
-    border-radius: 50%;
-    transition: 0.3s;
-
-    /* 🔥 Glow del botón circular */
-    box-shadow: 0 0 10px white, 0 0 15px rgba(255, 255, 255, 0.7);
-}
-
-.neon-switch:checked::before {
-    transform: translateX(27px);
-
-    /* 🔥 Botón con brillo naranja */
-    background: #fff3e6;
-    box-shadow:
-        0 0 12px #fc4c00,
-        0 0 20px rgba(252, 76, 0, 0.9);
-}
-
-/* 🔥 HOVER MÁS BRILLANTE AÚN */
-.neon-switch:hover {
-    box-shadow:
-        0 0 15px rgba(252, 76, 0, 0.8),
-        0 0 25px rgba(252, 76, 0, 0.8) inset;
-}
-
-.neon-switch:checked:hover {
-    box-shadow:
-        0 0 25px #fc4c00,
-        0 0 45px #fc4c00,
-        0 0 70px rgba(252, 76, 0, 0.9) inset;
-}
-
-    </style>
+    <title>Act/Des categorías</title>
+    <link rel="icon" href="../img/logo-mana.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/tailwind.css">
+    <script src="../js/auth.js"></script>
 </head>
-<body class="bg-dark">
-    <div class="container w-75 mt-5 rounded-4 shadow-lg p-0 overflow-hidden bg-color-of-body">
-        <div class="text-end p-3">
-            <a href="./bienvenido.html"><button type="button" class="btn btn-secondary text-white">Volver</button></a>
-            <a href="../index.html"><button type="button" class="btn btn-secondary text-white">Cerrar sesión</button></a>
+
+<body class="bg-amber-50 text-stone-900 antialiased min-h-screen">
+    <div class="max-w-5xl mx-auto mt-10 rounded-3xl overflow-hidden mana-panel">
+        <div class="text-right p-4 flex justify-end gap-2">
+            <a href="./bienvenido.html" class="mana-btn mana-btn-sm">Volver</a>
+            <a href="../index.html" onclick="cerrarSesion()" class="mana-btn mana-btn-sm">Cerrar sesión</a>
         </div>
 
-        <div class="d-flex flex-column justify-content-center align-items-center p-5" style="min-height: 400px;">
-            <img src="../img/mana.png" alt="logo" style="width: 200px; height: auto; margin-bottom: 20px;">
-            <h1 class="py-2 text-center text-white">Desactiva la categoria que quieres desactivar</h1>
+        <div class="flex flex-col justify-center items-center p-6 lg:p-10">
+            <img src="../img/logo-mana.png" alt="Maná" class="w-44 h-auto mb-6 object-contain">
+            <h1 class="font-display font-bold text-3xl text-stone-900 text-center mb-8">Desactiva la categoría que quieras</h1>
 
-          <div class="row justify-content-center text-center w-100">
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Picadas</h3>
-        <input type="checkbox" id="switch1" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Salchipapas</h3>
-        <input type="checkbox" id="switch2" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Perros</h3>
-        <input type="checkbox" id="switch3" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Patacones</h3>
-        <input type="checkbox" id="switch4" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Hamburguesas</h3>
-        <input type="checkbox" id="switch5" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Adicionales</h3>
-        <input type="checkbox" id="switch6" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Promociones</h3>
-        <input type="checkbox" id="switch7" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Sandwich</h3>
-        <input type="checkbox" id="switch8" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Menú Infantil</h3>
-        <input type="checkbox" id="switch9" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Salvajadas</h3>
-        <input type="checkbox" id="switch10" class="neon-switch">
-    </div>
-
-    <div class="col-12 col-md-4 col-lg-3 mb-4 cat-box">
-        <h3 class="text-white fw-bold mb-2">Bebidas</h3>
-        <input type="checkbox" id="switch11" class="neon-switch">
-    </div>
-
-</div>
-
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 w-full justify-items-center">
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Picadas</h3>
+                    <input type="checkbox" id="switch1" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Salchipapas</h3>
+                    <input type="checkbox" id="switch2" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Perros</h3>
+                    <input type="checkbox" id="switch3" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Patacones</h3>
+                    <input type="checkbox" id="switch4" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Hamburguesas</h3>
+                    <input type="checkbox" id="switch5" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Adicionales</h3>
+                    <input type="checkbox" id="switch6" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Promociones</h3>
+                    <input type="checkbox" id="switch7" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Sandwich</h3>
+                    <input type="checkbox" id="switch8" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Menú Infantil</h3>
+                    <input type="checkbox" id="switch9" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Salvajadas</h3>
+                    <input type="checkbox" id="switch10" class="neon-switch">
+                </div>
+                <div class="flex flex-col items-center gap-2 p-4 border border-amber-200 rounded-2xl bg-white/50 w-full max-w-xs">
+                    <h3 class="font-semibold text-lg mb-2">Bebidas</h3>
+                    <input type="checkbox" id="switch11" class="neon-switch">
+                </div>
+            </div>
         </div>
     </div>
 
     <script src="../js/menu-toggle.js"></script>
 </body>
+
 </html>
-
-
-
-

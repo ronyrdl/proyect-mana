@@ -5,76 +5,46 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Estadísticas - Mana</title>
-    <link rel="stylesheet" href="../css/bootstrap.css">
+    <link rel="icon" href="../img/logo-mana.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/tailwind.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        body {
-            background-color: #121212;
-            color: #fff;
-            font-family: 'Segoe UI', sans-serif;
-        }
-
-        .container {
-            width: 90%;
-            margin: 50px auto;
-        }
-
-        .estadistica-card {
-            background-color: #1e1e1e;
-            border-radius: 15px;
-            padding: 30px;
-            text-align: center;
-            margin-bottom: 20px;
-            box-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
-        }
-
-        .estadistica-card h3 {
-            font-size: 1.5rem;
-            margin-bottom: 20px;
-        }
-
-        canvas {
-            max-width: 100%;
-            height: 250px;
-        }
-    </style>
+    <script src="../js/auth.js"></script>
 </head>
 
-<body>
-    <div class="container">
-        <div class="text-end mb-4">
-            <a href="./bienvenido.html" class="btn btn-secondary">Volver</a>
+<body class="bg-amber-50 text-stone-900 antialiased min-h-screen">
+    <div class="max-w-5xl mx-auto px-4 py-6">
+        <div class="text-right mb-6">
+            <a href="./bienvenido.html" class="mana-btn mana-btn-sm">Volver</a>
         </div>
 
-        <div class="text-center mb-4">
-            <img src="../img/mana.png" alt="logo" style="width: 200px; height: auto;">
-            <h3 class="mt-3">Estadísticas del Día</h3>
+        <div class="text-center mb-8">
+            <img src="../img/logo-mana.png" alt="Maná" class="w-44 h-auto mx-auto mb-4 object-contain">
+            <h3 class="font-display font-bold text-3xl">Estadísticas del Día</h3>
         </div>
 
-        <div class="row justify-content-center">
-            <div class="estadistica-card col-md-5 me-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="stats-card">
                 <h3>Productos por Categoría</h3>
                 <canvas id="productosCategoriaChart"></canvas>
             </div>
-            <div class="estadistica-card col-md-5 ms-3">
+            <div class="stats-card">
                 <h3>Producto Más Vendido</h3>
                 <canvas id="productoMasVendidoChart"></canvas>
             </div>
-        </div>
-
-        <div class="row justify-content-center mt-4">
-            <div class="estadistica-card col-md-5">
+            <div class="stats-card md:col-span-2 max-w-xl mx-auto w-full">
                 <h3>Método de Pago Más Usado</h3>
                 <canvas id="metodoPagoChart"></canvas>
             </div>
         </div>
     </div>
 
-   <script src="../js/estadisticas_graficos.js"></script>
-<script>
-   cargarEstadisticasGraficos();
-</script>
-
+    <script src="../js/estadisticas_graficos.js"></script>
+    <script>
+        cargarEstadisticasGraficos();
+    </script>
 </body>
 
 </html>

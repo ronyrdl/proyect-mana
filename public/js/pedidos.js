@@ -12,7 +12,7 @@ async function cargarPedidos() {
 
         if (!Array.isArray(data) || data.length === 0) {
             tabla.innerHTML = `
-                <tr><td colspan="14">No hay pedidos registrados</td></tr>
+                <tr><td colspan="14" class="text-zinc-400 py-8">No hay pedidos registrados</td></tr>
             `;
             return;
         }
@@ -70,10 +70,10 @@ async function cargarPedidos() {
                     <td>${pedido.descripcion || "Sin descripción"}</td>
                     <td>${formatearFecha(pedido.fecha)}</td>
                     <td>
-                        <button class="btn btn-primary btn-sm" onclick='imprimirFactura(${JSON.stringify(pedido)})'>
+                        <button class="mana-btn mana-btn-sm" onclick='imprimirFactura(${JSON.stringify(pedido)})'>
                             Imprimir
                         </button>
-                        <button class="btn btn-danger btn-sm" onclick="eliminarPedido(${pedido.numero_pedido})">
+                        <button class="mana-btn mana-btn-sm mana-btn-danger" onclick="eliminarPedido(${pedido.numero_pedido})">
                             Eliminar
                         </button>
                     </td>
@@ -83,7 +83,7 @@ async function cargarPedidos() {
 
     } catch (error) {
         tabla.innerHTML = `
-            <tr><td colspan="14">Error cargando pedidos</td></tr>
+            <tr><td colspan="14" class="text-red-400 py-8">Error cargando pedidos</td></tr>
         `;
         console.error(error);
     }
