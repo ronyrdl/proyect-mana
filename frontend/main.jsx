@@ -34,7 +34,7 @@ function Login({ onLogin }) {
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState("");
     return <main className="login">
-        <aside className="login-art"><Brand/><div className="login-copy"><h1>Pedidos claros.<br/>Servicio rápido.</h1>
+        <aside className="login-art"><Brand/><div className="login-copy"><h1>Pedidos claros,<br/>Servicio rápido</h1>
             <p>Todo lo que tu equipo necesita para vender, cobrar y entregar.</p></div></aside>
         <div className="login-main">
             <motion.form className="login-form stack" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
