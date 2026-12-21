@@ -1,0 +1,28 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET}
+      DELETE_PIN: ${DELETE_PIN:?Configura DELETE_PIN}
+    volumes:
+      - datos:/data
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      MOKE_DOMAIN: ${MOKE_DOMAIN:?Configura MOKE_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+      - configuracion:/config
+volumes:
+  datos:
+  certificados:
+  configuracion:

@@ -86,3 +86,23 @@ En el endpoint de cobro, `total_esperado` permite comprobar que la cuenta no cam
 Al iniciar con una base anterior, los pedidos por torre y apartamento pasan al historial y conservan sus productos e importes. Las ventas incluyen los pedidos cobrados y los registros históricos, y las estadísticas diarias usan la fecha del cobro en hora colombiana.
 
 El panel imprime los comprobantes y reportes a través del diálogo del navegador, donde también se pueden guardar como PDF. Filtra por método de pago antes de generar el reporte si necesitas un documento para efectivo o transferencia.
+
+## Despliegue con Docker Compose
+
+En un servidor con Docker y Compose, apunta el dominio a la IP del servidor y habilita los puertos TCP 80 y 443. Crea un archivo local `.env` con permisos 600 y define estas variables:
+
+- `MOKE_DOMAIN` contiene el dominio sin protocolo ni rutas.
+- `JWT_SECRET` contiene una clave aleatoria privada. Puedes generarla con `openssl rand -hex 32`.
+- `DELETE_PIN` contiene de 4 a 12 dígitos privados distintos del PIN de prueba.
+
+En la primera instalación, ejecuta desde la raíz:
+
+```bash
+docker compose config --quiet
+docker compose build app
+docker compose run --rm --no-deps app npm run superadmin
+docker compose up -d
+docker compose ps
+```
+
+El sitio y la API comparten el dominio mediante Caddy. Comprueba la ruta `/api/v1/health` por HTTPS. La base de producción comienza vacía y se guarda en el volumen `datos` bajo `/data/moke.db`. No se copian las cuentas de demostración. Conserva el volumen y haz copias consistentes de SQLite antes de actualizar. Evita `docker compose down -v` porque borra los volúmenes. Para actualizar, usa `docker compose up -d --build` sin volver a crear el superadministrador.

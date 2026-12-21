@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!frontend/
+!frontend/**
+!backend/
+!backend/**
+!public/
+public/**
+!public/index.html
+!public/img/
+public/img/**
+!public/img/mana-marca.png
+!public/img/foto-prototipo.png
