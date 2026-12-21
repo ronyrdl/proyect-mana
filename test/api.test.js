@@ -8,14 +8,14 @@ const { test } = require("node:test");
 const { openDatabase } = require("../backend/database");
 const { createApp } = require("../backend/app");
 
-function setup(t, bootstrap) {
+function setup(t, bootstrap, behindCaddy = false) {
     const folder = mkdtempSync(path.join(tmpdir(), "mana-api-"));
     const config = {
         bootstrap,
+        behindCaddy,
         dbPath: path.join(folder, "manejo.db"),
         seedPath: path.join(__dirname, "..", "mana.db"),
         jwtSecret: "clave-temporal-de-pruebas-express-mana",
-        deletePin: "748239"
     };
     const db = openDatabase(config);
     t.after(() => {
@@ -24,11 +24,12 @@ function setup(t, bootstrap) {
     });
     const server = createServer(createApp(db, config));
     let token;
-    function request(url, { method = "GET", body, key } = {}) {
+    function request(url, { method = "GET", body, key, forwarded } = {}) {
         const payload = body === undefined ? "" : JSON.stringify(body);
         const headers = ["Host: localhost", "Connection: close", `Content-Length: ${Buffer.byteLength(payload)}`];
         if (token) headers.push("Authorization: Bearer " + token);
         if (key) headers.push("Idempotency-Key: " + key);
+        if (forwarded) headers.push("X-Forwarded-For: " + forwarded);
         if (body !== undefined) headers.push("Content-Type: application/json");
         return new Promise((resolve, reject) => {
             const chunks = [];
@@ -74,6 +75,15 @@ test("mantiene el catálogo, registra pedidos completos y protege el historial",
     assert.match(db.prepare("SELECT contraseña FROM usuarios WHERE usuario = 'ronaldo'").get().contraseña, /^scrypt\$/);
     setToken(login.data.token);
 
+    const setupPin = pin => request("/api/v1/restaurante/pin", { method: "POST", body: { pin } });
+    assert.equal(login.data.admin.pin_configurado, 0);
+    assert.equal((await request("/pedidos/eliminar_todos", { method: "DELETE", body: { pin: "1234" } })).status, 403);
+    assert.equal((await setupPin("1234")).status, 400);
+    const results = await Promise.all([setupPin("048239"), setupPin("048239")]);
+    assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
+    assert.equal((await setupPin("123456")).status, 409);
+    assert.equal((await request("/verificar")).data.admin.pin_configurado, 1);
+    assert.match(db.prepare("SELECT pin_hash FROM restaurantes WHERE id=1").get().pin_hash, /^scrypt\$/);
     const initial = await request("/api/v1/pedidos/resumen");
     const todayBefore = (await request("/api/v1/estadisticas_dia")).data;
     assert.ok(initial.data.length > 0);
@@ -114,12 +124,12 @@ test("mantiene el catálogo, registra pedidos completos y protege el historial",
     assert.equal((await request("/api/v1/pedidos/eliminar_todos", { method: "DELETE" })).status, 403);
 
     const deleted = await request("/api/v1/pedidos/eliminar_por_numero", {
-        method: "DELETE", body: { numero_pedido: concurrent[0].data.numero_pedido, pin: config.deletePin }
+        method: "DELETE", body: { numero_pedido: concurrent[0].data.numero_pedido, pin: "048239" }
     });
     assert.equal(deleted.data.eliminados, 2);
     assert.equal((await request("/api/v1/pedidos/resumen")).data.length, initial.data.length + 1);
     assert.equal((await request("/api/v1/pedidos/eliminar_todos", {
-        method: "DELETE", body: { pin: config.deletePin }
+        method: "DELETE", body: { pin: "048239" }
     })).status, 200);
     assert.deepEqual((await request("/api/v1/pedidos/resumen")).data, []);
     await request("/api/v1/productos/" + first.id + "/estado", { method: "PUT", body: { activo: 1 } });
@@ -245,8 +255,9 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await request("/api/v1/super/restaurantes")).status, 403);
     assert.equal((await request("/pedidos")).status, 403);
     const group = { nombre: "Bebidas", productos: [{ nombre: "Agua", precio: 1500 }, { nombre: "Té", precio: 2000 }] };
-    assert.equal((await post("/menu/inicial", { categorias: [group, group] })).status, 400);
-    assert.equal((await post("/menu/inicial", { categorias: [group] })).status, 201);
+    assert.equal((await post("/menu/inicial", { categorias: [group] })).status, 400);
+    assert.equal((await post("/menu/inicial", { pin: "582096", categorias: [group, group] })).status, 400);
+    assert.equal((await post("/menu/inicial", { pin: "582096", categorias: [group] })).status, 201);
     assert.equal((await post("/menu/inicial", { categorias: [group] })).status, 409);
     const menu = (await request("/menu")).data;
     assert.equal(menu.length, 2);
@@ -258,6 +269,7 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await order(menu[1].id)).data.total, 3500);
     assert.equal((await request("/menu/Bebidas")).data.length, 1);
     const original = await login("ronaldo", "mana123");
+    assert.equal((await post("/restaurante/pin", { pin: "048239" })).status, 201);
     assert.equal((await put(toggle, { activo: 1 })).status, 404);
     assert.equal((await put("/categorias/" + menu[0].categoria_id, { nombre: "Ajena" })).status, 404);
     assert.equal((await put("/productos/" + menu[0].id, { nombre: "Ajeno", precio: 1 })).status, 404);
@@ -270,7 +282,10 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await request("/pedidos/resumen")).data.length, 1);
     assert.equal((await post("/pedidos/" + number + "/cobrar", { metodo_transferencia: 0 })).status, 200);
     assert.equal((await request("/estadisticas_dia")).data.total_ventas, 3500);
-    assert.equal((await request("/pedidos/eliminar_todos", { method: "DELETE", body: { pin: config.deletePin } })).status, 200);
+    const remove = pin => request("/pedidos/eliminar_todos", { method: "DELETE", body: { pin } });
+    assert.equal((await remove("048239")).status, 403);
+    assert.equal((await request("/pedidos/resumen")).data.length, 1);
+    assert.equal((await remove("582096")).status, 200);
     setToken(original);
     assert.ok((await request("/pedidos/resumen")).data.length > 0);
     setToken(owner);
@@ -280,6 +295,8 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     const reset = await login("ana", "nueva-temporal");
     assert.equal((await request("/menu")).status, 403);
     setToken(owner);
+    const list = await request("/api/v1/super/restaurantes");
+    assert.ok(list.data.every(row => !Object.hasOwn(row, "pin_hash")));
     const status = "/super/restaurantes/" + local.id + "/estado";
     assert.equal((await put(status, { activo: 0 })).status, 200);
     assert.equal((await post("/login", { usuario: "ana", contraseña: "nueva-temporal" })).status, 401);
@@ -333,4 +350,25 @@ test("editar el menú conserva los consumos anteriores y exige revisar precios d
         ["Flan", "Especiales de temporada", 6000], ["Flan de coco", "Dulces del día", 5500]
     ]);
     assert.equal((await request("/menu")).data.find(p => p.id === id).descripcion, updated.descripcion);
+});
+
+test("los límites de acceso separan clientes solo detrás de Caddy", async t => {
+    for (const proxy of [true, false]) {
+        const { request } = setup(t, null, proxy);
+        const login = forwarded => request("/api/v1/login", { method: "POST", forwarded, body: {} });
+        for (let i = 0; i < 20; i++) assert.equal((await login("192.0.2.1")).status, 400);
+        const limited = await login("192.0.2.1");
+        assert.equal(limited.status, 429);
+        assert.match(limited.headers, /Retry-After: \d+/i);
+        assert.equal((await login("192.0.2.2")).status, proxy ? 400 : 429);
+    }
+});
+
+test("el límite del PIN se comparte entre las dos rutas de eliminación", async t => {
+    const { request, setToken } = setup(t);
+    const login = await request("/login", { method: "POST", body: { usuario: "ronaldo", contraseña: "mana123" } });
+    setToken(login.data.token);
+    for (let i = 0; i < 15; i++)
+        assert.equal((await request("/pedidos/eliminar_por_numero", { method: "DELETE" })).status, 403);
+    assert.equal((await request("/api/v1/pedidos/eliminar_todos", { method: "DELETE" })).status, 429);
 });

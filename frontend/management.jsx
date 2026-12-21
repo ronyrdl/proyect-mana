@@ -90,9 +90,32 @@ function Restaurants() {
 let sequence = 0;
 const product = () => ({ key: ++sequence });
 const category = () => ({ key: ++sequence, products: [product()] });
+function PinFields() {
+    return <section className="panel stack">
+        <h2>PIN de eliminación</h2>
+        <p className="muted">Elige de 6 a 12 dígitos. Los administradores de este restaurante necesitarán el mismo PIN para eliminar pedidos o borrar el historial.</p>
+        {["pin", "confirmarPin"].map(name => <label className="field" key={name}>
+            {name === "pin" ? "Crear PIN" : "Confirmar PIN"}
+            <input name={name} type="password" inputMode="numeric" pattern="[0-9]{6,12}" minLength={6}
+                maxLength={12} autoComplete="new-password" required/>
+        </label>)}
+    </section>;
+}
+
 function Setup() {
     const { api, admin, setAdmin } = useApp();
     const [groups, setGroups] = useState(() => [category()]);
+    async function finish(fields, categorias) {
+        if (fields.pin !== fields.confirmarPin) throw new Error("Los PIN no coinciden.");
+        await api(categorias ? "/menu/inicial" : "/restaurante/pin", {
+            method: "POST", body: { categorias, pin: fields.pin }
+        });
+        setAdmin({ ...admin, configurado: 1, pin_configurado: 1 });
+    }
+    if (admin.configurado) return <section className="change-key">
+        <Heading label={admin.restaurante} title="Protege tus pedidos"/>
+        <Form label="Guardar PIN y continuar" submit={fields => finish(fields)}><PinFields/></Form>
+    </section>;
     const update = (group, products) => setGroups(groups.map(g => g === group ? { ...g, products } : g));
     return <>
         <Heading label={admin.restaurante} title="Crea tu menú"/>
@@ -103,8 +126,7 @@ function Setup() {
                 productos: g.products.map(p => ({ nombre: fields["name" + p.key], precio: Number(fields["price" + p.key]),
                     descripcion: fields["note" + p.key].trim() }))
             }));
-            await api("/menu/inicial", { method: "POST", body: { categorias } });
-            setAdmin({ ...admin, configurado: 1 });
+            await finish(fields, categorias);
         }}>
             {groups.map((g,index) => <section className="panel stack" key={g.key}>
                 <div className="manage-row"><p className="eyebrow">Categoría {index + 1}</p>
@@ -119,6 +141,7 @@ function Setup() {
                 <div><button type="button" className="btn small" onClick={() => update(g,[...g.products,product()])}><Icon name="plus"/> Agregar producto</button></div>
             </section>)}
             <button type="button" className="btn" onClick={() => setGroups([...groups,category()])}><Icon name="plus"/> Agregar categoría</button>
+            <PinFields/>
         </Form>
     </>;
 }

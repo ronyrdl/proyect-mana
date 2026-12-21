@@ -1,3 +1,4 @@
+const { encodePin } = require("./passwords");
 const { randomUUID } = require("node:crypto");
 const { transaction } = require("./database");
 const { HttpError } = require("./http");
@@ -30,10 +31,19 @@ function registerCatalog(router, db) {
     const toggle = db.prepare(`UPDATE productos SET activo=? WHERE id=? AND categoria_id IN
         (SELECT id FROM categorias WHERE restaurante_id=?)`);
 
-    router.post("/menu/inicial", (req, res) => {
+    const setPin = db.prepare(`UPDATE restaurantes SET pin_hash=? WHERE id=? AND pin_hash IS NULL
+        AND activo=1 AND EXISTS(SELECT 1 FROM usuarios WHERE id=? AND restaurante_id=restaurantes.id AND version=?)`);
+    function initializePin(req, hash) {
+        if (!setPin.run(hash, req.localId, req.admin.id, req.admin.version).changes)
+            throw new HttpError(409, "No se pudo crear el PIN. Actualiza la página para comprobar la configuración.");
+    }
+    router.post("/menu/inicial", async (req, res) => {
         const groups = req.body?.categorias;
         if (!Array.isArray(groups) || !groups.length) throw new HttpError(400, "Agrega una categoría.");
+        if (req.admin.configurado) throw new HttpError(409, "El menú ya está configurado.");
+        const hash = await encodePin(req.body.pin);
         transaction(db, () => {
+            initializePin(req, hash);
             if (all.get(req.localId)) throw new HttpError(409, "El menú ya está configurado. Actualiza la página.");
             const names = new Set();
             for (const group of groups) {
@@ -59,6 +69,11 @@ function registerCatalog(router, db) {
     router.use((req,res,next) => {
         if (!req.admin.configurado) throw new HttpError(403, "Configura el menú primero.");
         next();
+    });
+    router.post("/restaurante/pin", async (req, res) => {
+        if (req.admin.pin_configurado) throw new HttpError(409, "El restaurante ya tiene PIN.");
+        initializePin(req, await encodePin(req.body?.pin));
+        res.status(201).json({ mensaje: "PIN del restaurante guardado." });
     });
     router.get("/menu", (req,res) => res.json(all.all(req.localId)));
     router.get("/menu/:categoria", (req,res) => res.json(byCategory.all(req.localId, req.params.categoria)));

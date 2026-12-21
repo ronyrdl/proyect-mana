@@ -1,4 +1,3 @@
-const { createHash, timingSafeEqual } = require("node:crypto");
 const { matches, encode } = require("./passwords");
 const { SignJWT, jwtVerify } = require("jose");
 const { HttpError } = require("./http");
@@ -24,16 +23,16 @@ function limitAttempts(max, interval) {
     };
 }
 
-function createAuth(db, { jwtSecret, deletePin }) {
+function createAuth(db, { jwtSecret }) {
     const userByName = db.prepare("SELECT id, contraseña, version FROM usuarios WHERE usuario=?");
     const userById = db.prepare(`
         SELECT u.id,u.usuario,u.nombre,u.apellido,u.rol,u.temporal,u.version,u.restaurante_id,
-               r.nombre AS restaurante, r.activo,
+               r.nombre AS restaurante, r.activo, r.pin_hash IS NOT NULL AS pin_configurado,
                EXISTS(SELECT 1 FROM categorias c JOIN productos p ON p.categoria_id=c.id
                    WHERE c.restaurante_id=u.restaurante_id) AS configurado
         FROM usuarios u LEFT JOIN restaurantes r ON r.id=u.restaurante_id WHERE u.id=?`);
     const signingKey = Buffer.from(jwtSecret, "utf8");
-    const pinHash = createHash("sha256").update(deletePin).digest();
+    const restaurantPin = db.prepare("SELECT pin_hash FROM restaurantes WHERE id=?");
     const expired = () => new HttpError(401, "Sesión inválida o expirada.");
 
     function lookup(id, version) {
@@ -82,10 +81,13 @@ function createAuth(db, { jwtSecret, deletePin }) {
         if (!updated.changes) throw expired();
         await session(res, lookup(admin.id, admin.version + 1));
     }
-    function requirePin(req, res, next) {
+    async function requirePin(req, res, next) {
         const pin = req.body?.pin;
-        if (typeof pin !== "string" || !timingSafeEqual(pinHash, createHash("sha256").update(pin).digest()))
+        const hash = restaurantPin.get(req.localId)?.pin_hash;
+        if (!hash) throw new HttpError(403, "Configura el PIN del restaurante antes de eliminar pedidos.");
+        if (typeof pin !== "string" || !/^[0-9]{6,12}$/.test(pin) || !await matches(pin, hash))
             throw new HttpError(403, "PIN incorrecto.");
+        lookup(req.admin.id, req.admin.version);
         next();
     }
     return { login, requireAdmin, requirePin, change };

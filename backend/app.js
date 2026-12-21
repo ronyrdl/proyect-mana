@@ -21,6 +21,8 @@ const oldCategories = {
 
 function createApp(db, config) {
     const app = express();
+    // Compose expone solo Caddy y mantiene el puerto de Express en la red interna.
+    if (config.behindCaddy) app.set("trust proxy", 1);
     app.disable("x-powered-by");
     app.use((req, res, next) => {
         res.set({

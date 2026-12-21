@@ -181,7 +181,7 @@ function App() {
     return <MotionConfig reducedMotion="user" transition={{ duration: .2 }}>
         <AppContext.Provider value={{ admin, setAdmin, api, cart, syncCart, changeQuantity, clearCart: () => setCart([]), draft, setDraft, submitting, setSubmitting, notify }}>
             {checking ? <p className="session-loading" role="status">Verificando sesión…</p> : admin ?
-                (admin.temporal || admin.rol === "superadmin" || !admin.configurado ?
+                (admin.temporal || admin.rol === "superadmin" || !admin.configurado || !admin.pin_configurado ?
                     <Access logout={logout} accept={accept}/> : <Layout {...{ admin, route, param, cart, logout }}/>) : <Login onLogin={async credentials => {
                     const result = await request("/login", null, { method: "POST", body: credentials });
                     setCart(readCart(result.admin.id));

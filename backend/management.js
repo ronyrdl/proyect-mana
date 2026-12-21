@@ -18,7 +18,7 @@ function registerManagement(router, db) {
         next();
     });
     router.get("/super/restaurantes", (req, res) => {
-        const list = db.prepare("SELECT * FROM restaurantes ORDER BY id DESC").all();
+        const list = db.prepare("SELECT id,nombre,activo FROM restaurantes ORDER BY id DESC").all();
         const users = db.prepare("SELECT id,nombre,usuario,temporal FROM usuarios WHERE restaurante_id=? AND rol='admin'");
         res.json(list.map(row => ({ ...row, administradores: users.all(row.id) })));
     });

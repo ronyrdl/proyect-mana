@@ -14,7 +14,7 @@ npm start
 
 Al iniciar, esbuild compila `frontend/` a `public/build/`. Durante el desarrollo puedes dejar `npm run build:watch` abierto y ejecutar `npm run dev` en otra terminal.
 
-Abre [http://localhost:3000](http://localhost:3000). Para probar la copia local puedes usar el usuario `ronaldo` y la contraseña `mana123`. El PIN local de eliminación es `1234`.
+Abre [http://localhost:3000](http://localhost:3000). Para probar la copia local puedes usar el usuario `ronaldo` y la contraseña `mana123`.
 
 En el primer arranque local, Express copia `mana.db` a `.data/mana.db`. Los cambios del panel se guardan en esa copia y las contraseñas heredadas se convierten a hashes scrypt al abrirla. Si ya tienes una base de trabajo en otra ubicación, puedes usarla directamente con `MANA_DB_PATH`. Para abrir una copia de prueba y ejecutar las verificaciones de la API usa `npm test`.
 
@@ -24,7 +24,7 @@ Ejecuta `npm run superadmin` una sola vez desde la raíz, con la misma configura
 
 Ambos roles entran por el mismo formulario. En **Registrar restaurante**, crea el negocio y su primer administrador. **Agregar administrador** permite compartir la operación del mismo negocio. Entrega el usuario y la clave temporal por un canal privado. El administrador debe reemplazarla al ingresar. Restablecer una clave y deshabilitar un restaurante invalidan las sesiones afectadas. Al habilitarlo se debe iniciar sesión de nuevo.
 
-El primer administrador de cada restaurante sin menú registra categorías y productos, con precio en COP y descripción opcional. El asistente guarda todo junto. En **Menú → Editar menú** puedes crear o renombrar categorías, añadir productos a la categoría seleccionada y modificar su nombre, precio y descripción. Una categoría vacía aparece solo en el editor. Cada consumo conserva su nombre, categoría y precio originales desde la migración. En **Menú → Deshabilitar producto**, selecciona una categoría y cambia la disponibilidad individual. Los pedidos históricos conservan sus líneas. Los restaurantes comparten el archivo SQLite y la secuencia de pedidos, con datos separados por restaurante. El PIN de eliminación sigue siendo global.
+El primer administrador de cada restaurante sin menú registra categorías y productos, con precio en COP y descripción opcional. El asistente guarda todo junto. En **Menú → Editar menú** puedes crear o renombrar categorías, añadir productos a la categoría seleccionada y modificar su nombre, precio y descripción. Una categoría vacía aparece solo en el editor. Cada consumo conserva su nombre, categoría y precio originales desde la migración. En **Menú → Deshabilitar producto**, selecciona una categoría y cambia la disponibilidad individual. Los pedidos históricos conservan sus líneas. Los restaurantes comparten el archivo SQLite y la secuencia de pedidos, con datos separados por restaurante. Cada restaurante define su PIN de eliminación de 6 a 12 dígitos junto con el menú. Si ya hay menú, el primer administrador que ingrese define el PIN una sola vez. Se guarda como hash scrypt y se comparte entre los administradores del mismo restaurante.
 
 El servidor se inicia en `backend/server.js`. Express atiende HTTP en el hilo principal y delega la derivación de claves de acceso a un máximo de dos hilos de trabajo. La interfaz vive en `frontend/`. Antes de migrar una base existente, haz una copia de seguridad de SQLite. Los usuarios, productos y pedidos previos quedan en Moke. Las categorías inactivas se convierten en productos deshabilitados. Una base vacía comienza sin restaurantes.
 
@@ -36,8 +36,7 @@ El servidor se inicia en `backend/server.js`. Express atiende HTTP en el hilo pr
 | `HOST` | Dirección de escucha. Por defecto, `0.0.0.0`. |
 | `MANA_DB_PATH` | Ruta de la base operativa SQLite. Con una ruta explícita se abre esa base. |
 | `JWT_SECRET` | Clave de firma JWT. En desarrollo, si se omite, se genera una clave nueva en cada arranque. |
-| `DELETE_PIN` | PIN para borrar un pedido o todo el historial. |
-| `NODE_ENV` | Con `production` se exige una ruta de base explícita, una clave JWT de 32 caracteres o más y un PIN de 4 a 12 dígitos distinto del PIN de demo. |
+| `NODE_ENV` | Con `production` se exige una ruta de base explícita y una clave JWT de 32 caracteres o más. |
 
 Para desplegar, usa una base operativa independiente de la demo, credenciales propias y HTTPS en el proxy de entrada. La base incluida en el repositorio conserva los datos y credenciales de la demo.
 
@@ -58,7 +57,8 @@ El prefijo es `/api/v1`. Las rutas operativas heredadas también están disponib
 | POST | `/super/administradores` | Crea un administrador con `restaurante` nuevo o `restaurante_id` existente |
 | PUT | `/super/administradores/:id/clave` | Asigna una contraseña temporal |
 | PUT | `/super/restaurantes/:id/estado` | Cambia `activo` entre 0 y 1 |
-| POST | `/menu/inicial` | Guarda categorías con sus productos durante el alta |
+| POST | `/restaurante/pin` | Registra el primer PIN si ya existe el menú |
+| POST | `/menu/inicial` | Guarda el `pin` y categorías con sus productos durante el alta |
 | GET | `/categorias` | Lista categorías propias |
 | POST | `/categorias` | Crea una categoría con `nombre` |
 | PUT | `/categorias/:id` | Renombra la categoría |
@@ -93,7 +93,6 @@ En un servidor con Docker y Compose, apunta el dominio a la IP del servidor y ha
 
 - `MOKE_DOMAIN` contiene el dominio sin protocolo ni rutas.
 - `JWT_SECRET` contiene una clave aleatoria privada. Puedes generarla con `openssl rand -hex 32`.
-- `DELETE_PIN` contiene de 4 a 12 dígitos privados distintos del PIN de prueba.
 
 En la primera instalación, ejecuta desde la raíz:
 

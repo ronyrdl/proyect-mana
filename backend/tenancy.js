@@ -32,6 +32,8 @@ function migrateTenancy(db, bootstrap, requireNewOwner) {
             CREATE UNIQUE INDEX superadmin_unico ON usuarios(rol) WHERE rol='superadmin';
         `);
     }
+    if (!db.prepare("PRAGMA table_info(restaurantes)").all().some(c => c.name === "pin_hash"))
+        db.exec("ALTER TABLE restaurantes ADD COLUMN pin_hash TEXT");
     const owner = db.prepare("SELECT 1 FROM usuarios WHERE rol='superadmin'").get();
     if (requireNewOwner && owner) throw new Error("Ya existe un superadministrador. Se conserva su contraseña.");
     if (bootstrap && !owner) {

@@ -3,8 +3,8 @@ services:
     build: .
     restart: unless-stopped
     environment:
+      MOKE_BEHIND_CADDY: "1"
       JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET}
-      DELETE_PIN: ${DELETE_PIN:?Configura DELETE_PIN}
     volumes:
       - datos:/data
   proxy:
