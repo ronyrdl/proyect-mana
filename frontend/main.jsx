@@ -71,9 +71,9 @@ function Layout({ admin, route, param, cart, logout }) {
     const count = units(cart);
     const title = links.find(([view]) => view === active)?.[1] || "Moke";
     useEffect(() => {
-        document.title = title + " · Moke";
+        document.title = route === "comprobante" ? `Pedido #${param} · ${admin.restaurante || "Comprobante"}` : title + " · Moke";
         window.scrollTo(0, 0);
-    }, [route, param, title]);
+    }, [route, param, title, admin.restaurante]);
     const content = {
         inicio: <Home/>, "editar-menu": <MenuEditor/>, menu: <Catalog category={param}/>, nuevo: <Catalog category={param}/>,
         carrito: <Checkout/>, pedidos: <Orders selected={param}/>, ventas: <Sales/>,

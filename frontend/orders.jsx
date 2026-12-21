@@ -125,7 +125,7 @@ function receiptState(order) {
 
 export function Receipt({ number }) {
     const resource = useResource("/pedidos/resumen");
-    const { notify } = useApp();
+    const { notify, admin } = useApp();
     return <>
         <Heading label="Comprobante" title={`Pedido #${number}`}><a className="btn" href={`#pedidos/${number}`}>Volver a pedidos</a></Heading>
         <Resource {...resource}>{records => {
@@ -133,7 +133,7 @@ export function Receipt({ number }) {
             if (!order) return <Empty>El pedido ya no está disponible.</Empty>;
             return <div className="receipt-layout">
                 <article className="receipt">
-                    <header><Brand/></header>
+                    <header>{admin.restaurante || "Comprobante"}</header>
                     <h2 className="receipt-status">{receiptState(order)}</h2>
                     <div className="receipt-body">
                         <div className="receipt-heading"><strong>#{order.numero_pedido}</strong><span>{timestamp(order.fecha)}</span></div>
@@ -149,6 +149,7 @@ export function Receipt({ number }) {
                             <div className="grand-total"><dt>Total</dt><dd>{money(order.total)}</dd></div>
                         </dl>
                     </div>
+                    <footer>Generado con <Brand/></footer>
                 </article>
                 <div className="receipt-tools">
                     <h2>Comprobante {order.tipo === "domicilio" ? "de entrega" : "del pedido"}</h2>
