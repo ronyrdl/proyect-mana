@@ -1,48 +1,16 @@
-<!DOCTYPE html>
-<html lang="es">
-
+<!doctype html>
+<html lang="es-CO">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inicio Maná</title>
-    <link rel="icon" href="./img/logo-mana.png" type="image/png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./css/tailwind.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0c0c0d">
+    <title>Moke · Sistema de pedidos</title>
+    <link rel="icon" href="/img/mana-marca.png" type="image/png">
+    <link rel="stylesheet" href="/build/mana.css">
+    <script src="/build/mana.js" type="module"></script>
 </head>
-
-<body class="bg-amber-50 text-stone-900 antialiased min-h-screen flex items-center justify-center p-4">
-    <div class="w-full max-w-4xl grid lg:grid-cols-2 rounded-3xl overflow-hidden mana-panel">
-        <div class="hidden lg:flex items-center justify-center  p-8 border-r border-amber-200">
-            <img src="./img/logo-mana.png" alt="Maná" class="w-72 h-auto object-contain drop-shadow-2xl">
-        </div>
-        <div class="p-8 lg:p-12 bg-white">
-            <div class="text-right mb-6">
-                <img src="./img/logo-mana.png" width="60" alt="Maná" class="inline-block">
-            </div>
-            <h2 class="font-display font-bold text-3xl text-center mb-2">Bienvenido</h2>
-            <p class="text-stone-500 text-center mb-8 font-display italic text-lg">Guardaos nuestros corazones con diligencia</p>
-            <form id="loginForm" action="#">
-                <div class="mb-5">
-                    <label for="username" class="mana-label">Usuario</label>
-                    <input type="text" class="mana-input" id="username" placeholder="Ingrese su usuario" required>
-                </div>
-                <div class="mb-5">
-                    <label for="password" class="mana-label">Contraseña</label>
-                    <input type="password" class="mana-input" id="password" placeholder="Ingrese su contraseña" required>
-                </div>
-                <div class="mb-6 flex items-center gap-2">
-                    <input type="checkbox" id="showPassword" class="w-4 h-4 rounded border-amber-300 bg-amber-100 accent-zinc-300 cursor-pointer">
-                    <label for="showPassword" class="text-stone-500 text-sm cursor-pointer select-none">Mostrar contraseña</label>
-                </div>
-                <div class="w-full">
-                    <button type="submit" class="mana-btn w-full text-base py-3">Iniciar Sesión</button>
-                </div>
-            </form>
-        </div>
-    </div>
-    <script src="./js/login.js"></script>
+<body>
+    <div id="app"></div>
+    <noscript>Activa JavaScript para usar Moke.</noscript>
 </body>
-
 </html>

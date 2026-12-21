@@ -1,117 +1,88 @@
-# Maná - Sistema de Pedidos
+# Moke
 
-Sistema web de pedidos para el negocio **Maná**, orientado a la gestión de menú, pedidos, ventas y estadísticas. Incluye autenticación de administradores con JWT, carrito de compras y una base de datos SQLite integrada. Frontend con tema **blanco y amarillo** construido con Tailwind CSS.
+Sistema de pedidos para el restaurante Moke. Express sirve la API y el panel en React, con animaciones de Motion. El panel permite consultar el menú, abrir y cobrar cuentas por mesa y gestionar domicilios, consultar el historial, imprimir comprobantes, generar reportes de ventas y controlar la disponibilidad por producto.
 
-## Características
+## Ejecutar
 
-- **Login de administradores** con usuarios y contraseñas almacenados en la base de datos y sesión protegida por **JSON Web Token (JWT)**.
-- **Verificación de sesión**: todas las rutas de la API requieren el token `Bearer`; el frontend redirige automáticamente al login si no hay sesión válida.
-- **Menú por categorías**: visualización de productos con su categoría, precio y descripción.
-- **Carrito de compras** persistente en `localStorage` con contador en vivo y notificaciones.
-- **Gestión de categorías**: activar o desactivar categorías desde el panel.
-- **Creación de pedidos**: pedidos dirigidos a torres y apartamentos, con varios ítems por pedido, método de pago (efectivo/transferencia) y opción de cambio.
-- **Listado de pedidos** con detalle completo (producto, cantidad, total, método de pago, fecha).
-- **Eliminación de pedidos**: por número de pedido (protegido con PIN) o eliminación total.
-- **Estadísticas del día**: total de pedidos, productos vendidos por categoría, producto más vendido y métodos de pago.
-- **Total de ventas**: seguimiento de las ventas realizadas.
-
-## Tecnologías
-
-- **Backend**: Node.js + Express
-- **Base de datos**: SQLite3
-- **Autenticación**: JSON Web Token (JWT)
-- **Frontend**: HTML, Tailwind CSS v4 (tema blanco y amarillo), JavaScript
-
-## Instalación
-
-Requisitos: Node.js y npm instalados.
+Requiere Node.js 22.13 o posterior.
 
 ```bash
-# 1. Clonar o copiar el proyecto
-cd mana-node
-
-# 2. Instalar dependencias
-npm install
+npm ci
+npm run superadmin
+npm start
 ```
 
-## Uso
+Al iniciar, esbuild compila `frontend/` a `public/build/`. Durante el desarrollo puedes dejar `npm run build:watch` abierto y ejecutar `npm run dev` en otra terminal.
 
-```bash
-node server.js
-```
+Abre [http://localhost:3000](http://localhost:3000). Para probar la copia local puedes usar el usuario `ronaldo` y la contraseña `mana123`. El PIN local de eliminación es `1234`.
 
-El servidor se inicia en el puerto `3000` y sirve la aplicación en `0.0.0.0`:
+En el primer arranque local, Express copia `mana.db` a `.data/mana.db`. Los cambios del panel se guardan en esa copia y las contraseñas heredadas se convierten a hashes scrypt al abrirla. Si ya tienes una base de trabajo en otra ubicación, puedes usarla directamente con `MANA_DB_PATH`. Para abrir una copia de prueba y ejecutar las verificaciones de la API usa `npm test`.
 
-```
-http://localhost:3000
-```
+## Administrar Moke
 
-Al abrir el navegador se mostrará la pantalla de inicio de sesión.
+Ejecuta `npm run superadmin` una sola vez desde la raíz, con la misma configuración de base de datos del servidor. Escribe un usuario único y una contraseña de 12 a 256 caracteres. El comando pide la clave sin mostrarla y nunca reemplaza una cuenta existente. Para aprovisionamiento automatizado también se admiten `MOKE_SUPER_USER` y `MOKE_SUPER_PASSWORD` durante el primer arranque. Retira esas variables después del alta.
 
-### Reconstruir estilos (Tailwind)
+Ambos roles entran por el mismo formulario. En **Registrar restaurante**, crea el negocio y su primer administrador. **Agregar administrador** permite compartir la operación del mismo negocio. Entrega el usuario y la clave temporal por un canal privado. El administrador debe reemplazarla al ingresar. Restablecer una clave y deshabilitar un restaurante invalidan las sesiones afectadas. Al habilitarlo se debe iniciar sesión de nuevo.
 
-Si modificas el tema en `src/input.css`, reconstruye el CSS:
+El primer administrador de cada restaurante sin menú registra categorías y productos, con precio en COP y descripción opcional. El asistente guarda todo junto. En **Menú → Editar menú** puedes crear o renombrar categorías, añadir productos a la categoría seleccionada y modificar su nombre, precio y descripción. Una categoría vacía aparece solo en el editor. Cada consumo conserva su nombre, categoría y precio originales desde la migración. En **Menú → Deshabilitar producto**, selecciona una categoría y cambia la disponibilidad individual. Los pedidos históricos conservan sus líneas. Los restaurantes comparten el archivo SQLite y la secuencia de pedidos, con datos separados por restaurante. El PIN de eliminación sigue siendo global.
 
-```bash
-npx @tailwindcss/cli -i ./src/input.css -o ./public/css/tailwind.css --minify
-```
+El servidor se inicia en `backend/server.js`. Express atiende HTTP en el hilo principal y delega la derivación de claves de acceso a un máximo de dos hilos de trabajo. La interfaz vive en `frontend/`. Antes de migrar una base existente, haz una copia de seguridad de SQLite. Los usuarios, productos y pedidos previos quedan en Moke. Las categorías inactivas se convierten en productos deshabilitados. Una base vacía comienza sin restaurantes.
 
-## Usuarios de prueba
+## Configuración
 
-| Usuario  | Contraseña |
-| -------- | ---------- |
-| `ronaldo`| `mana123`  |
-| `contra` | `mana123`  |
+| Variable | Uso |
+| --- | --- |
+| `PORT` | Puerto HTTP. Por defecto, `3000`. |
+| `HOST` | Dirección de escucha. Por defecto, `0.0.0.0`. |
+| `MANA_DB_PATH` | Ruta de la base operativa SQLite. Con una ruta explícita se abre esa base. |
+| `JWT_SECRET` | Clave de firma JWT. En desarrollo, si se omite, se genera una clave nueva en cada arranque. |
+| `DELETE_PIN` | PIN para borrar un pedido o todo el historial. |
+| `NODE_ENV` | Con `production` se exige una ruta de base explícita, una clave JWT de 32 caracteres o más y un PIN de 4 a 12 dígitos distinto del PIN de demo. |
 
-## Estructura del proyecto
-
-```
-mana-node/
-├── server.js          # Servidor Express + API REST + autenticación JWT
-├── mana.db            # Base de datos SQLite
-├── package.json       # Dependencias y scripts
-├── src/
-│   └── input.css      # Tema Tailwind (blanco y amarillo) — editar y reconstruir
-└── public/            # Frontend (HTML, CSS, JS, imágenes)
-    ├── index.html     # Pantalla de login
-    ├── html/          # Vistas del sistema (menú, pedidos, ventas, estadísticas...)
-    ├── js/            # Lógica del frontend (incluye auth.js para JWT)
-    ├── css/
-    │   └── tailwind.css  # CSS generado por Tailwind (no editar a mano)
-    └── img/           # Imágenes y logo (logo-mana.png)
-```
+Para desplegar, usa una base operativa independiente de la demo, credenciales propias y HTTPS en el proxy de entrada. La base incluida en el repositorio conserva los datos y credenciales de la demo.
 
 ## API
 
-Todas las rutas excepto `/login` requieren el encabezado `Authorization: Bearer <token>` obtenido al iniciar sesión.
+El prefijo es `/api/v1`. Las rutas operativas heredadas también están disponibles desde la raíz. Excepto el login y el chequeo de salud, todas las rutas requieren `Authorization: Bearer <token>`.
 
-| Método | Ruta                          | Descripción                                    |
-| ------ | ----------------------------- | ---------------------------------------------- |
-| POST   | `/login`                      | Iniciar sesión y obtener el token JWT          |
-| GET    | `/verificar`                  | Validar la sesión actual (requiere token)      |
-| GET    | `/usuarios`                   | Obtener lista de usuarios                      |
-| GET    | `/menu`                       | Obtener el menú completo                       |
-| GET    | `/menu/:nombre_categoria`     | Obtener productos de una categoría             |
-| GET    | `/categorias`                 | Obtener todas las categorías                   |
-| POST   | `/pedidos`                    | Crear un pedido                                |
-| GET    | `/pedidos`                    | Obtener todos los pedidos                      |
-| DELETE | `/pedidos/eliminar_por_numero`| Eliminar pedido por número (requiere PIN)      |
-| DELETE | `/pedidos/eliminar_todos`     | Eliminar todos los pedidos                     |
-| GET    | `/estadisticas_dia`           | Estadísticas del día                           |
-| PUT    | `/categorias/:id/estado`      | Activar/desactivar una categoría               |
+| Método | Ruta | Función |
+| --- | --- | --- |
+| GET | `/health` | Comprueba la conexión a SQLite |
+| POST | `/login` | Recibe `usuario` y `contraseña`, devuelve el administrador y el JWT |
+| GET | `/verificar` | Devuelve la sesión autenticada |
+| GET | `/usuarios` | Lista administradores sin credenciales |
+| GET | `/menu` | Lista productos, precios y categorías |
+| GET | `/menu/:nombre_categoria` | Lista productos disponibles de una categoría |
+| POST | `/clave` | Sustituye la contraseña temporal y emite una sesión nueva |
+| GET | `/super/restaurantes` | Lista restaurantes y administradores |
+| POST | `/super/administradores` | Crea un administrador con `restaurante` nuevo o `restaurante_id` existente |
+| PUT | `/super/administradores/:id/clave` | Asigna una contraseña temporal |
+| PUT | `/super/restaurantes/:id/estado` | Cambia `activo` entre 0 y 1 |
+| POST | `/menu/inicial` | Guarda categorías con sus productos durante el alta |
+| GET | `/categorias` | Lista categorías propias |
+| POST | `/categorias` | Crea una categoría con `nombre` |
+| PUT | `/categorias/:id` | Renombra la categoría |
+| POST | `/productos` | Añade un producto con `categoria_id`, `nombre`, `precio` y `descripcion` opcional |
+| PUT | `/productos/:id` | Actualiza nombre, precio y descripción sin cambiar la disponibilidad |
+| PUT | `/productos/:id/estado` | Cambia `activo` usando 0 o 1 |
+| GET | `/pedidos` | Lista líneas de pedidos |
+| GET | `/pedidos/resumen` | Agrupa líneas por pedido y calcula su total |
+| POST | `/pedidos` | Crea un domicilio o agrega consumos a la cuenta abierta de una mesa |
+| POST | `/pedidos/:numero/cobrar` | Registra el cobro y cierra la cuenta si es una mesa |
+| DELETE | `/pedidos/eliminar_por_numero` | Recibe `numero_pedido` y `pin` |
+| DELETE | `/pedidos/eliminar_todos` | Borra todos los pedidos del restaurante, incluidas cuentas abiertas, con un `pin` válido |
+| GET | `/estadisticas_dia` | Calcula totales, unidades por categoría y pagos del día en hora colombiana |
 
-## Base de datos
+## Mesas y domicilios
 
-El archivo `mana.db` se crea automáticamente al iniciar el servidor con las siguientes tablas:
+Cada alta envía `tipo`, una `descripcion` opcional e `items` con `producto_id` y `cantidad`. El servidor toma el precio del catálogo.
 
-- **categorias**: `id`, `nombre`, `activa`
-- **productos**: `id`, `nombre`, `precio`, `descripcion`, `categoria_id`
-- **pedidos**: `id`, `numero_pedido`, `torre`, `apartamento`, `producto_id`, `precio`, `cantidad`, `fecha`, `metodo_transferencia`, `cambio`, `descripcion`
-- **usuarios**: `id`, `nombre`, `apellido`, `usuario`, `contraseña`
+- **Mesa**. Envía `tipo: "mesa"` y `mesa` como número positivo. El consumo se agrega a la cuenta abierta de esa mesa. Para cerrar la cuenta envía `metodo_transferencia` al endpoint de cobro (`0` efectivo, `1` transferencia).
+- **Domicilio**. Envía `tipo: "domicilio"`, `cliente`, `telefono`, `direccion`, `referencia` opcional, `costo_domicilio` mayor a cero y `metodo_transferencia`. El costo se suma una vez por pedido. Puede incluirse `cambio` en efectivo.
+- **Cobro del domicilio**. El efectivo queda pendiente al crear el pedido y se registra cuando se recibe. La transferencia queda pendiente salvo que envíes `pago_confirmado: true` tras recibirla. Una transferencia pendiente puede confirmarse luego desde el endpoint de cobro. El comprobante indica si se debe cobrar, verificar una transferencia pendiente o entregar sin cobrar.
 
-## Notas
+En el endpoint de cobro, `total_esperado` permite comprobar que la cuenta no cambió desde que se mostró en pantalla. Al crear pedidos, el encabezado opcional `Idempotency-Key` permite reintentar la misma solicitud sin volver a agregar productos. Reutilizar la clave con datos diferentes devuelve un conflicto.
 
-- El **PIN de eliminación** por defecto es `1234`. Puedes cambiarlo en la constante `DELETE_PIN` en `server.js`.
-- La **clave secreta JWT** por defecto es `mana_secreto_cambiar`. Cámbiala en la constante `JWT_SECRET` en `server.js` antes de usar el sistema en producción.
-- Las contraseñas se almacenan en texto plano (adecuado solo para entornos locales).
-- Usuarios de prueba incluidos en `mana.db`: `ronaldo` y `contra` (contraseña `mana123`). Puedes crear más administradores en la tabla `usuarios`.
+Al iniciar con una base anterior, los pedidos por torre y apartamento pasan al historial y conservan sus productos e importes. Las ventas incluyen los pedidos cobrados y los registros históricos, y las estadísticas diarias usan la fecha del cobro en hora colombiana.
+
+El panel imprime los comprobantes y reportes a través del diálogo del navegador, donde también se pueden guardar como PDF. Filtra por método de pago antes de generar el reporte si necesitas un documento para efectivo o transferencia.
