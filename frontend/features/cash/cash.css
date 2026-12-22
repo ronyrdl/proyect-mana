@@ -1,0 +1,16 @@
+.cash { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cash-total { display: block; font-size: clamp(1.65rem, 4vw, 2.6rem); color: var(--orange-text); }
+.cash-cols { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 18rem),1fr)); gap: 0 2rem; }
+.cash-cols > div > div, .cash-row { display: flex; justify-content: space-between; gap: .6rem; padding: .8rem 0; align-items: center; border: 0; border-top: 1px solid var(--border); color: inherit; background: transparent; text-align: left; }
+.cash b { text-align: right; }
+.cash-row small { display: block; color: var(--muted); margin-top: .3rem; }
+button.cash-row:hover { color: var(--orange-text); }
+@media (max-width: 400px) {
+    .sidebar nav a { font-size: .59rem; }
+}
+@media print {
+    .cash { display: block; --orange-text: black; --muted: #444; --border: #ccc; }
+    .cash .panel { display: block; background: white; padding: 0; border: 0; margin-bottom: 1rem; }
+    .cash .panel > * { margin-bottom: .6rem; }
+    .cash-row, .cash-cols { break-inside: avoid; }
+}

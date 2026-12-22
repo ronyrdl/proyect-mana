@@ -4,13 +4,14 @@ import { useApp, useResource } from "../../shared/state.jsx";
 import { Empty, Heading, Icon, money, normalize, Resource, Search } from "../../shared/ui.jsx";
 
 export function Catalog({ category }) {
-    const products = useResource("/menu");
+    const products = useResource("/menu?venta=1", 30000);
     const [query, setQuery] = useState("");
-    const { changeQuantity, notify, submitting } = useApp();
+    const { admin, changeQuantity, notify, submitting } = useApp();
     return <>
-        <Heading label="Toma de pedidos" title="¿Qué van a pedir?"><div className="actions">
+        <Heading label="Toma de pedidos" title="¿Qué van a pedir?">{admin.rol === "admin" && <div className="actions">
+            <a className="btn" href="#promociones">Promociones</a>
             <a className="btn" href="#editar-menu">Editar menú</a>
-            <a className="btn" href="#categorias">Deshabilitar producto</a></div></Heading>
+            <a className="btn" href="#categorias">Deshabilitar producto</a></div>}</Heading>
         <Resource {...products}>{catalog => {
             const available = catalog.filter(product => product.activa);
             const categories = [...new Set(available.map(product => product.categoria))];
@@ -25,11 +26,12 @@ export function Catalog({ category }) {
                     </nav>
                 </div>
                 {matches.length ? <div className="product-grid">{matches.map(product =>
-                    <motion.button className="product-button" key={product.id} type="button" disabled={submitting}
+                    <motion.button className={product.promocion ? "product-button promo-card" : "product-button"} key={product.id} type="button" disabled={submitting}
                         whileTap={{ scale: .97 }} aria-label={`Agregar ${product.nombre}, ${product.categoria}, ${money(product.precio)}`}
                         onClick={() => { if (changeQuantity(product, 1)) notify(`${product.nombre} agregado al carrito.`); }}>
                         <span><strong>{product.nombre}</strong>
                             {!selected && <small className="product-category">{product.categoria}</small>}
+                            {product.promocion && <small>{product.descripcion}</small>}
                             <small>{money(product.precio)}</small></span>
                         <Icon name="plus"/>
                     </motion.button>)}</div> : <Empty>No se encontraron productos disponibles.</Empty>}

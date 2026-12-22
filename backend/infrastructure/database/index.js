@@ -1,3 +1,7 @@
+const { migratePromotions } = require("../../features/promotions");
+const { migrateBranding } = require("../../features/branding");
+const { migrateAudit } = require("../../features/audit");
+const { Shift, migrateCash } = require("../../features/cash/schema");
 const { migrateTenancy } = require("./tenancy");
 const { MikroORM } = require("@mikro-orm/sqlite");
 const { User } = require("../../features/auth/User");
@@ -91,7 +95,7 @@ async function openDatabase({ dbPath, seedPath, bootstrap, requireNewOwner }) {
     }
     const orm = await MikroORM.init({
         dbName: dbPath,
-        entities: [User, Restaurant, Category, Product],
+        entities: [User, Restaurant, Category, Product, Shift],
         allowGlobalContext: false
     });
     try {
@@ -134,6 +138,10 @@ async function openDatabase({ dbPath, seedPath, bootstrap, requireNewOwner }) {
             `);
             migrateOrders(db);
             migrateTenancy(db, bootstrap, requireNewOwner);
+            migrateCash(db);
+            migrateAudit(db);
+            migrateBranding(db);
+            migratePromotions(db);
             if (!db.prepare("PRAGMA table_info(orden_items)").all().some(c => c.name === "producto_nombre")) {
                 db.exec(`
                     ALTER TABLE orden_items ADD COLUMN producto_nombre TEXT;

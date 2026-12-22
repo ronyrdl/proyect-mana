@@ -29,7 +29,7 @@ function createAuth(db, { jwtSecret }, em) {
         fields: ["id", "contraseña", "version"]
     });
     const userById = db.prepare(`
-        SELECT u.id,u.usuario,u.nombre,u.apellido,u.rol,u.temporal,u.version,u.restaurante_id,
+        SELECT u.id,u.usuario,u.nombre,u.apellido,CASE WHEN u.rol='superadmin' THEN u.rol ELSE u.perfil END AS rol,u.temporal,u.version,u.restaurante_id,
                r.nombre AS restaurante, r.activo, r.pin_hash IS NOT NULL AS pin_configurado,
                EXISTS(SELECT 1 FROM categorias c JOIN productos p ON p.categoria_id=c.id
                    WHERE c.restaurante_id=u.restaurante_id) AS configurado
@@ -41,7 +41,7 @@ function createAuth(db, { jwtSecret }, em) {
     function lookup(id, version) {
         const admin = userById.get(id);
         if (!admin || admin.version !== version) throw expired();
-        if (admin.rol === "admin" && !admin.activo) throw new HttpError(401, "Restaurante deshabilitado.");
+        if (admin.rol !== "superadmin" && !admin.activo) throw new HttpError(401, "Restaurante deshabilitado.");
         return admin;
     }
     async function session(res, admin) {
@@ -87,7 +87,7 @@ function createAuth(db, { jwtSecret }, em) {
     async function requirePin(req, res, next) {
         const pin = req.body?.pin;
         const hash = restaurantPin.get(req.localId)?.pin_hash;
-        if (!hash) throw new HttpError(403, "Configura el PIN del restaurante antes de eliminar pedidos.");
+        if (!hash) throw new HttpError(403, "Configura el PIN del restaurante antes de eliminar pedidos o cerrar caja.");
         if (typeof pin !== "string" || !/^[0-9]{6,12}$/.test(pin) || !await matches(pin, hash))
             throw new HttpError(403, "PIN incorrecto.");
         lookup(req.admin.id, req.admin.version);

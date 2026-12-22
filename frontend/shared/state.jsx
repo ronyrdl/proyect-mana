@@ -43,6 +43,7 @@ export function useResource(path, poll = 0) {
     const [error, setError] = useState("");
     const controller = useRef(null);
     const reload = useCallback(async (quiet = false) => {
+        if (!path) return;
         controller.current?.abort();
         const next = new AbortController();
         controller.current = next;

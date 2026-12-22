@@ -42,7 +42,12 @@ El despliegue actual usa un proceso con un volumen persistente. Antes de añadir
 
 Ejecuta `npm run superadmin` una sola vez desde la raíz, con la misma configuración de base de datos del servidor. Escribe un usuario único y una contraseña de 12 a 256 caracteres. El comando pide la clave sin mostrarla y nunca reemplaza una cuenta existente. Para aprovisionamiento automatizado también se admiten `MOKE_SUPER_USER` y `MOKE_SUPER_PASSWORD` durante el primer arranque. Retira esas variables después del alta.
 
-Ambos roles entran por el mismo formulario. En **Registrar restaurante**, crea el negocio y su primer administrador. **Agregar administrador** permite compartir la operación del mismo negocio. Entrega el usuario y la clave temporal por un canal privado. El administrador debe reemplazarla al ingresar. Restablecer una clave y deshabilitar un restaurante invalidan las sesiones afectadas. Al habilitarlo se debe iniciar sesión de nuevo.
+Los tres perfiles entran por el mismo formulario. En **Registrar restaurante**, crea el negocio y su primer administrador. **Agregar usuario** permite compartir la operación del mismo negocio. Entrega el usuario y la clave temporal por un canal privado. Cada persona debe reemplazarla al ingresar. Restablecer una clave y deshabilitar un restaurante invalidan las sesiones afectadas. Al habilitarlo se debe iniciar sesión de nuevo.
+
+Solo el superadministrador asigna perfiles en **Restaurantes → Agregar usuario** o **Cambiar perfil**. Las cuentas existentes mantienen permisos de administrador. Cada restaurante debe conservar un administrador.
+
+- **Empleado** puede registrar pedidos, consultar los pendientes y los pagados del turno abierto, imprimir comprobantes, cobrar, confirmar transferencias, eliminar pedidos individuales con PIN y motivo, registrar gastos y abrir o cerrar caja. En el cierre ingresa el efectivo contado y el PIN del restaurante. La observación es opcional y se envía la revisión recibida al consultar la caja. El servidor calcula la diferencia sin mostrarle los totales.
+- **Administrador** también puede administrar el menú, realizar el borrado masivo con PIN cuando corresponda y consultar auditoría, ventas, estadísticas e historial de cierres. El administrador revisa las diferencias de los cierres de empleados.
 
 El primer administrador de cada restaurante sin menú registra categorías y productos, con precio en COP y descripción opcional. El asistente guarda todo junto. En **Menú → Editar menú** puedes crear o renombrar categorías, añadir productos a la categoría seleccionada y modificar su nombre, precio y descripción. Una categoría vacía aparece solo en el editor. Cada consumo conserva su nombre, categoría y precio originales desde la migración. En **Menú → Deshabilitar producto**, selecciona una categoría y cambia la disponibilidad individual. Los pedidos históricos conservan sus líneas. Los restaurantes comparten el archivo SQLite y la secuencia de pedidos, con datos separados por restaurante. Cada restaurante define su PIN de eliminación de 6 a 12 dígitos junto con el menú. Si ya hay menú, el primer administrador que ingrese define el PIN una sola vez. Se guarda como hash scrypt y se comparte entre los administradores del mismo restaurante.
 
@@ -69,12 +74,13 @@ El prefijo es `/api/v1`. Las rutas operativas heredadas también están disponib
 | GET | `/health` | Comprueba la conexión a SQLite |
 | POST | `/login` | Recibe `usuario` y `contraseña`, devuelve el administrador y el JWT |
 | GET | `/verificar` | Devuelve la sesión autenticada |
-| GET | `/usuarios` | Lista administradores sin credenciales |
+| GET | `/usuarios` | Lista usuarios del restaurante sin credenciales |
 | GET | `/menu` | Lista productos, precios y categorías |
 | GET | `/menu/:nombre_categoria` | Lista productos disponibles de una categoría |
 | POST | `/clave` | Sustituye la contraseña temporal y emite una sesión nueva |
 | GET | `/super/restaurantes` | Lista restaurantes y administradores |
-| POST | `/super/administradores` | Crea un administrador con `restaurante` nuevo o `restaurante_id` existente |
+| POST | `/super/administradores` | Crea el administrador inicial o añade un usuario con `restaurante_id` y `perfil` (admin o empleado) |
+| PUT | `/super/administradores/:id/perfil` | Cambia el perfil y revoca las sesiones anteriores |
 | PUT | `/super/administradores/:id/clave` | Asigna una contraseña temporal |
 | PUT | `/super/restaurantes/:id/estado` | Cambia `activo` entre 0 y 1 |
 | POST | `/restaurante/pin` | Registra el primer PIN si ya existe el menú |
@@ -89,8 +95,13 @@ El prefijo es `/api/v1`. Las rutas operativas heredadas también están disponib
 | GET | `/pedidos/resumen` | Agrupa líneas por pedido y calcula su total |
 | POST | `/pedidos` | Crea un domicilio o agrega consumos a la cuenta abierta de una mesa |
 | POST | `/pedidos/:numero/cobrar` | Registra el cobro y cierra la cuenta si es una mesa |
-| DELETE | `/pedidos/eliminar_por_numero` | Recibe `numero_pedido` y `pin` |
-| DELETE | `/pedidos/eliminar_todos` | Borra todos los pedidos del restaurante, incluidas cuentas abiertas, con un `pin` válido |
+| GET | `/caja` | Turno abierto del restaurante o `actual: null` |
+| POST | `/caja/abrir` | Abre un turno con `base` |
+| POST | `/caja/:id/gastos` | Registra `concepto` y `valor` con cabecera `Idempotency-Key` |
+| POST | `/caja/:id/cerrar` | Recibe `pin`, `contado`, `observacion` y las cifras revisadas (`esperado`, `transferencia`, `gastos`, `pedidos`, `eliminados`) |
+| GET | `/caja/historial`, `/caja/historial/:id` | Lista de cierres y detalle de un turno |
+| DELETE | `/pedidos/eliminar_por_numero` | Recibe `numero_pedido`, `pin`, `motivo` y `observacion` opcional |
+| DELETE | `/pedidos/eliminar_todos` | Borra todos los pedidos del restaurante, incluidas cuentas abiertas, con `pin` y `motivo` si no hay pedidos de cajas cerradas |
 | GET | `/estadisticas_dia` | Calcula totales, unidades por categoría y pagos del día en hora colombiana |
 
 ## Mesas y domicilios
@@ -125,3 +136,33 @@ docker compose ps
 ```
 
 El sitio y la API comparten el dominio mediante Caddy. Comprueba la ruta `/api/v1/health` por HTTPS. La base de producción comienza vacía y se guarda en el volumen `datos` bajo `/data/moke.db`. No se copian las cuentas de demostración. Conserva el volumen y haz copias consistentes de SQLite antes de actualizar. Evita `docker compose down -v` porque borra los volúmenes. Para actualizar, usa `docker compose up -d --build` sin volver a crear el superadministrador.
+
+### Caja por restaurante
+
+Tras actualizar, abre **Caja** antes de registrar pedidos o cobrar. Indica el efectivo inicial para dar cambio, incluso si es cero. Cada restaurante tiene un único turno abierto hasta que lo cierre manualmente, aunque pase la medianoche. Los pedidos pagados antes de la actualización conservan su historial y quedan fuera del primer turno.
+
+La interfaz muestra pesos colombianos. Los importes de la API de caja se expresan en centavos enteros. El efectivo esperado es la base más las ventas cobradas en efectivo menos los gastos. Las transferencias se informan aparte. Los pedidos pendientes pasan al turno en que se cobran.
+
+Para cerrar, cuenta el efectivo, explica cualquier diferencia y confirma con el PIN del restaurante. Si cambiaron las cifras, revisa el resumen e intenta de nuevo. Desde el historial puedes imprimir el cierre o guardarlo como PDF. Los pedidos de turnos cerrados quedan protegidos y bloquean el borrado masivo del historial.
+
+### Auditoría de pedidos eliminados
+
+En **Restaurantes → Agregar usuario**, el superadministrador puede crear varias cuentas para el mismo local. Cada persona debe cambiar su clave temporal y usar su propia sesión. El PIN es compartido por restaurante. El responsable se obtiene de la sesión autenticada.
+
+En **Pedidos → Auditoría** se pueden filtrar por usuario y fecha de eliminación en Colombia e imprimir los registros o guardarlos como PDF. La API `GET /api/v1/auditoria` limita el historial al restaurante de la sesión. Cada eliminación requiere un motivo y guarda el estado, productos, cantidades, importes y responsable dentro de la misma transacción. El borrado masivo registra cada pedido. La aplicación no permite modificar ni eliminar estos registros.
+
+El cierre informa por separado las eliminaciones realizadas durante el turno, incluso las de pedidos sin cobrar. Sin turno abierto, la eliminación queda en el historial sin caja asociada. No se recuperan eliminaciones anteriores a esta actualización.
+
+### Personalización por restaurante
+
+Desde **Personalizar**, el administrador elige el nombre comercial, logo (PNG, JPG o WebP de hasta 5 MB), tema, color, NIT, dirección, teléfono, redes, mensaje y ancho del comprobante. La vista previa usa datos de ejemplo. Guardar actualiza la sesión actual. Las otras sesiones reciben la configuración al recargar. El nombre de registro del panel de superadministración se conserva.
+
+La aplicación ajusta el logo a un PNG de hasta 256 × 256 píxeles y lo guarda en SQLite con los ajustes del restaurante. Los empleados pueden leer la configuración mediante `GET /api/v1/personalizacion`. Solo el administrador del restaurante puede actualizarla mediante `PUT /api/v1/personalizacion`. Los comprobantes reimpresos utilizan la personalización vigente. Selecciona también el rollo de 58 u 80 mm en el controlador de la impresora.
+
+### Promociones por día
+
+En **Menú → Promociones**, el administrador elige productos y cantidades, define el precio de un combo y selecciona una fecha o los días de repetición semanal. La vigencia sigue la hora de Colombia. Los empleados y administradores pueden vender el combo desde el menú. Cada unidad se factura al precio fijo y el comprobante detalla su composición por combo.
+
+El servidor vuelve a comprobar fecha, disponibilidad de los componentes y precio al registrar cada pedido. Retirar una promoción impide nuevas ventas y conserva pedidos anteriores. Al deshabilitar un componente, el combo se oculta hasta que vuelva a estar disponible dentro de su vigencia.
+
+La API de administración utiliza `GET /promociones`, `POST /promociones` y `DELETE /promociones/:id` bajo `/api/v1`. El menú de venta incluye las ofertas activas mediante `GET /api/v1/menu?venta=1`.

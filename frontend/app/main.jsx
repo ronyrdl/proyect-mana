@@ -1,3 +1,7 @@
+import { Promotions } from "../features/promotions/Promotions.jsx";
+import { BrandedApp, Branding, palette } from "../features/branding/Branding.jsx";
+import { Audit } from "../features/audit/Audit.jsx";
+import { Cash } from "../features/cash/Cash.jsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
@@ -16,9 +20,9 @@ import "./styles.css";
 
 const links = [
     ["inicio", "Inicio", "home"], ["menu", "Menú", "menu"], ["pedidos", "Pedidos", "bag"],
-    ["ventas", "Ventas", "sales"], ["categorias", "Productos", "grid"]
+    ["caja", "Caja", "cash"], ["ventas", "Ventas", "sales"], ["categorias", "Productos", "grid"]
 ];
-const routes = new Set([...links.map(([id]) => id), "nuevo", "editar-menu", "carrito", "comprobante", "estadisticas"]);
+const routes = new Set([...links.map(([id]) => id), "nuevo", "editar-menu", "carrito", "comprobante", "estadisticas", "auditoria", "personalizar", "promociones"]);
 const tokenKey = "mana-token";
 
 function useRoute() {
@@ -34,32 +38,39 @@ function useRoute() {
     return [routes.has(fragment) ? fragment : "inicio", param];
 }
 
-function Layout({ admin, route, param, cart, logout }) {
-    const active = ["carrito", "nuevo", "editar-menu"].includes(route) ? "menu" : route === "estadisticas" ? "ventas" : route === "comprobante" ? "pedidos" : route;
+function Layout({ admin, brand, route, param, cart, logout }) {
+    const employee = admin.rol === "empleado";
+    const navigation = employee ? links.filter(([id]) => ["menu", "pedidos", "caja"].includes(id)) : links;
+    if (employee && !["menu", "nuevo", "pedidos", "carrito", "comprobante", "caja"].includes(route)) route = "menu";
+    const active = ["carrito", "nuevo", "editar-menu", "promociones"].includes(route) ? "menu" : route === "estadisticas" ? "ventas" : ["comprobante", "auditoria"].includes(route) ? "pedidos" : route;
     const count = units(cart);
-    const title = links.find(([view]) => view === active)?.[1] || "Moke";
+    const title = route === "personalizar" ? "Personalizar restaurante" : links.find(([view]) => view === active)?.[1] || "Moke";
     useEffect(() => {
         document.title = route === "comprobante" ? `Pedido #${param} · ${admin.restaurante || "Comprobante"}` : title + " · Moke";
         window.scrollTo(0, 0);
     }, [route, param, title, admin.restaurante]);
     const content = {
-        inicio: <Home/>, "editar-menu": <MenuEditor/>, menu: <Catalog category={param}/>, nuevo: <Catalog category={param}/>,
-        carrito: <Checkout/>, pedidos: <Orders selected={param}/>, ventas: <Sales/>,
+        promociones: <Promotions/>, personalizar: <Branding/>, inicio: <Home/>, "editar-menu": <MenuEditor/>, menu: <Catalog category={param}/>, nuevo: <Catalog category={param}/>,
+        carrito: <Checkout/>, pedidos: <Orders selected={param}/>, auditoria: <Audit/>, caja: <Cash/>, ventas: <Sales/>,
         estadisticas: <Sales statistics/>, categorias: <Availability/>, comprobante: <Receipt number={param}/>
     }[route];
-    return <div className={`layout page-${route}`}>
+    const identity = <span className="restaurant-brand">{brand.logo && <img alt="" src={brand.logo}/>}<strong>{brand.nombre}</strong></span>;
+    return <div className={`layout page-${route}`} data-theme={brand.tema} style={palette(brand)}>
         <aside className="sidebar">
-            <a className="sidebar-brand" href="#inicio" aria-label="Moke, inicio"><Brand/></a>
+            <a className="sidebar-brand" href={employee ? "#menu" : "#inicio"} aria-label={brand.nombre + ", inicio"}>{identity}</a>
             <div className="account"><span>{(admin.nombre || admin.usuario || "M").slice(0, 2).toUpperCase()}</span>
-                <div><strong>{admin.nombre || admin.usuario}</strong><small>{admin.restaurante}</small></div>
+                <div><strong>{admin.nombre || admin.usuario}</strong><small>{employee ? "Empleado" : "Administrador"}</small></div>
             </div>
-            <nav aria-label="Navegación principal">{links.map(([view, label, icon]) =>
+            <nav className={employee ? "employee-nav" : undefined} aria-label="Navegación principal">{navigation.map(([view, label, icon]) =>
                 <a key={view} href={`#${view}`} aria-current={view === active ? "page" : undefined}><Icon name={icon}/>{label}</a>)}</nav>
+            <div className="powered"><Brand/></div>
             <button className="logout" onClick={logout}><Icon name="logout"/> Cerrar sesión</button>
         </aside>
         <div className="workspace">
             <header className="topbar">
-                <a className="mobile-brand" href="#inicio" aria-label="Moke, inicio"><Brand/></a>
+                <a className="mobile-brand" href={employee ? "#menu" : "#inicio"} aria-label={brand.nombre + ", inicio"}>{identity}</a>
+                {!employee && <a className="btn small personalize-link" href="#personalizar" aria-label="Personalizar restaurante">
+                    <Icon name="palette"/><span>Personalizar</span></a>}
                 <a className="cart-button" href="#carrito" aria-label={`Carrito, ${count} ${count === 1 ? "unidad" : "unidades"}`}>
                     <span className="cart-icon"><Icon name="cart"/><motion.span key={count} initial={{ scale: .7 }} animate={{ scale: 1 }}>{count}</motion.span></span>
                     <span><small>Carrito</small><strong>{money(cartTotal(cart))}</strong></span><Icon name="chevron"/>
@@ -130,7 +141,7 @@ function App() {
         const products = new Map(catalog.map(p => [p.id, p]));
         setCart(items => items.map(item => {
             const p = products.get(item.id);
-            return p ? { ...item, nombre: p.nombre, precio: p.precio, categoria: p.categoria } : item;
+            return p ? { ...item, nombre: p.nombre, precio: p.precio, categoria: p.categoria, combo: p.promocion ? p.descripcion : undefined } : item;
         }));
     }, []);
     function changeQuantity(product, amount) {
@@ -138,7 +149,7 @@ function App() {
         if (submitting || (found?.cantidad === 99 && amount > 0)) return false;
         setCart(current => {
             const item = current.find(item => item.id === product.id);
-            if (!item) return amount > 0 ? [...current, { id: product.id, nombre: product.nombre, precio: product.precio, categoria: product.categoria, cantidad: amount }] : current;
+            if (!item) return amount > 0 ? [...current, { id: product.id, nombre: product.nombre, precio: product.precio, categoria: product.categoria, combo: product.promocion ? product.descripcion : undefined, cantidad: amount }] : current;
             const quantity = Math.min(99, item.cantidad + amount);
             return quantity > 0 ? current.map(line => line.id === product.id ? { ...line, cantidad: quantity } : line) :
                 current.filter(line => line.id !== product.id);
@@ -150,7 +161,8 @@ function App() {
         <AppContext.Provider value={{ admin, setAdmin, api, cart, syncCart, changeQuantity, clearCart: () => setCart([]), draft, setDraft, submitting, setSubmitting, notify }}>
             {checking ? <p className="session-loading" role="status">Verificando sesión…</p> : admin ?
                 (admin.temporal || admin.rol === "superadmin" || !admin.configurado || !admin.pin_configurado ?
-                    <Access logout={logout} accept={accept}/> : <Layout {...{ admin, route, param, cart, logout }}/>) : <Login onLogin={async credentials => {
+                    <Access logout={logout} accept={accept}/> : <BrandedApp key={admin.id}>{(account, brand) =>
+                        <Layout admin={account} {...{ brand, route, param, cart, logout }}/>}</BrandedApp>) : <Login onLogin={async credentials => {
                     const result = await request("/login", null, { method: "POST", body: credentials });
                     setCart(readCart(result.admin.id));
                     accept(result);

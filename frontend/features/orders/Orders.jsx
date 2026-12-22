@@ -4,7 +4,7 @@ import { navigate, useApp, useResource } from "../../shared/state.jsx";
 import { Badge, destination, Empty, Heading, Icon, Modal, money, normalize, PaymentOptions, Resource, Search, subDestination, timestamp } from "../../shared/ui.jsx";
 
 export function OrderAction({ action, order, onClose, onDone }) {
-    const { api, notify } = useApp();
+    const { api, notify, admin } = useApp();
     const [method, setMethod] = useState(order?.metodo_pago === "Transferencia" ? "1" : order?.metodo_pago === "Efectivo" ? "0" : "");
     const [pending, setPending] = useState(false);
     const [error, setError] = useState("");
@@ -21,7 +21,8 @@ export function OrderAction({ action, order, onClose, onDone }) {
             setError("");
             const path = paying ? `/pedidos/${order.numero_pedido}/cobrar` : "/pedidos/" + (order ? "eliminar_por_numero" : "eliminar_todos");
             const body = paying ? { metodo_transferencia: Number(method), total_esperado: order.total }
-                : { numero_pedido: order?.numero_pedido, pin: fields.get("pin") };
+                : { numero_pedido: order?.numero_pedido, pin: fields.get("pin"),
+                    motivo: fields.get("motivo"), observacion: fields.get("observacion") };
             try {
                 const result = await api(path, { method: paying ? "POST" : "DELETE", body });
                 notify(result.mensaje);
@@ -38,7 +39,11 @@ export function OrderAction({ action, order, onClose, onDone }) {
                 {order.tipo === "mesa" ? <PaymentOptions value={method} onChange={event => setMethod(event.target.value)}/> :
                     <p className="muted">Confirma cuando hayas recibido el pago completo por {order.metodo_pago.toLowerCase()}.</p>}
             </> : <>
-                <p>{order ? "Se borrarán los datos de este pedido." : "Se borrarán todos los pedidos y el historial de ventas."}</p>
+                <p>{order ? "El pedido saldrá de las ventas y quedará en la auditoría." : "Se eliminarán todos los pedidos, incluidas las cuentas abiertas. Cada eliminación quedará en la auditoría."}</p>
+                <p className="muted">Responsable · @{admin.usuario}</p>
+                <label className="field">Motivo de eliminación<input name="motivo" required maxLength={120}
+                    placeholder="Ej. Pedido duplicado"/></label>
+                <label className="field">Observación (opcional)<textarea name="observacion" maxLength={500}/></label>
                 <label className="field">PIN de eliminación<input name="pin" type="password" inputMode="numeric" maxLength={12} required/></label>
             </>}
             {error && <p className="error" role="alert">{error}</p>}
@@ -70,13 +75,17 @@ export function RecentOrders({ orders }) {
 
 export function Orders({ selected }) {
     const resource = useResource("/pedidos/resumen", 5000);
+    const cash = useResource("/caja", 10000);
+    const closed = cash.data?.actual === null;
     const [query, setQuery] = useState("");
     const [payment, setPayment] = useState("");
     const [open, setOpen] = useState(Number(selected) || null);
     const [action, setAction] = useState(null);
-    const { setDraft } = useApp();
+    const { setDraft, admin } = useApp();
+    const manager = admin.rol === "admin";
     return <>
-        <Heading label="Control operativo" title="Pedidos"><a className="btn primary" href="#nuevo"><Icon name="plus"/> Nuevo pedido</a></Heading>
+        <Heading label="Control operativo" title="Pedidos"><div className="actions">{manager && <a className="btn" href="#auditoria">Auditoría</a>}<a className="btn primary" href="#nuevo"><Icon name="plus"/> Nuevo pedido</a></div></Heading>
+        {closed && <a className="btn" href="#caja">Abrir caja para cobrar o registrar pedidos →</a>}
         <div className="toolbar">
             <Search label="Número, mesa o cliente" value={query} onChange={setQuery}/>
             <select aria-label="Método de pago" value={payment} onChange={event => setPayment(event.target.value)}>
@@ -103,9 +112,9 @@ export function Orders({ selected }) {
                                 {order.tipo === "domicilio" && <><p>{order.direccion} · {order.telefono}</p>{order.referencia && <p>{order.referencia}</p>}<p>Envío · {money(order.costo_domicilio)}</p></>}
                                 <div className="actions">
                                     {order.estado_pago === "abierto" && <button className="btn small" onClick={() => { setDraft({ tipo: "mesa", mesa: String(order.mesa) }); navigate("nuevo"); }}>Agregar ronda</button>}
-                                    {order.estado_pago !== "pagado" && <button className="btn primary small" onClick={() => setAction({ action: "pay", order })}>{order.tipo === "mesa" ? "Cobrar mesa" : order.metodo_pago === "Transferencia" ? "Confirmar transferencia" : "Registrar pago"}</button>}
+                                    {order.estado_pago !== "pagado" && !closed && <button className="btn primary small" onClick={() => setAction({ action: "pay", order })}>{order.tipo === "mesa" ? "Cobrar mesa" : order.metodo_pago === "Transferencia" ? "Confirmar transferencia" : "Registrar pago"}</button>}
                                     <a className="btn small" href={`#comprobante/${order.numero_pedido}`}><Icon name="print"/> Comprobante</a>
-                                    <button className="btn danger small" aria-label={`Eliminar pedido #${order.numero_pedido}`} onClick={() => setAction({ action: "delete", order })}><Icon name="trash"/></button>
+                                    {order.caja_cerrada ? <small className="muted">Caja cerrada</small> : <button className="btn danger small" aria-label={`Eliminar pedido #${order.numero_pedido}`} onClick={() => setAction({ action: "delete", order })}><Icon name="trash"/></button>}
                                 </div>
                             </div>
                         </motion.div>}

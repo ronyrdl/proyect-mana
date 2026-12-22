@@ -1,3 +1,6 @@
+const { registerBranding } = require("./features/branding");
+const { registerAudit } = require("./features/audit");
+const { registerCash } = require("./features/cash/routes");
 const { RequestContext } = require("@mikro-orm/core");
 const { registerManagement } = require("./features/restaurants/routes");
 const path = require("node:path");
@@ -29,7 +32,7 @@ function createApp({ db, orm }, config) {
         res.set({
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "same-origin",
-            "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+            "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         });
         next();
     });
@@ -63,7 +66,11 @@ function createApp({ db, orm }, config) {
     router.post("/clave", auth.change);
     registerManagement(router, db, orm.em);
     registerCatalog(router, db, orm.em);
-    registerOrders(router, db, [limitAttempts(15, tenMinutes), auth.requirePin]);
+    registerBranding(router, db);
+    const protect = [limitAttempts(15, tenMinutes), auth.requirePin];
+    registerCash(router, db, orm.em, protect, config.jwtSecret);
+    registerAudit(router, db);
+    registerOrders(router, db, protect);
     registerReports(router, db);
     app.use("/api/v1", router, (req, res, next) => next(new HttpError(404, "Ruta no encontrada.")));
     // Los clientes previos siguen usando las rutas en la raíz.

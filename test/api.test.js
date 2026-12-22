@@ -84,6 +84,7 @@ test("mantiene el catálogo, registra pedidos completos y protege el historial",
     assert.equal((await setupPin("123456")).status, 409);
     assert.equal((await request("/verificar")).data.admin.pin_configurado, 1);
     assert.match(db.prepare("SELECT pin_hash FROM restaurantes WHERE id=1").get().pin_hash, /^scrypt\$/);
+    assert.equal((await request("/api/v1/caja/abrir", { method: "POST", body: { base: 0 } })).status, 201);
     const initial = await request("/api/v1/pedidos/resumen");
     const todayBefore = (await request("/api/v1/estadisticas_dia")).data;
     assert.ok(initial.data.length > 0);
@@ -123,13 +124,22 @@ test("mantiene el catálogo, registra pedidos completos y protege el historial",
     assert.ok((await request("/menu/" + encodeURIComponent(first.categoria))).data.every(item => item.id !== first.id));
     assert.equal((await request("/api/v1/pedidos/eliminar_todos", { method: "DELETE" })).status, 403);
 
-    const deleted = await request("/api/v1/pedidos/eliminar_por_numero", {
+    assert.equal((await request("/api/v1/pedidos/eliminar_por_numero", {
         method: "DELETE", body: { numero_pedido: concurrent[0].data.numero_pedido, pin: "048239" }
+    })).status, 400);
+    assert.deepEqual((await request("/api/v1/auditoria")).data, []);
+    const deleted = await request("/api/v1/pedidos/eliminar_por_numero", {
+        method: "DELETE", body: { motivo: "Prueba", numero_pedido: concurrent[0].data.numero_pedido, pin: "048239" }
     });
     assert.equal(deleted.data.eliminados, 2);
+    const [audit] = (await request("/api/v1/auditoria")).data;
+    assert.equal(audit.numero_pedido, concurrent[0].data.numero_pedido);
+    assert.equal(audit.items.length, 2);
+    assert.equal(audit.masivo, 0);
+    assert.equal(audit.usuario, "ronaldo");
     assert.equal((await request("/api/v1/pedidos/resumen")).data.length, initial.data.length + 1);
     assert.equal((await request("/api/v1/pedidos/eliminar_todos", {
-        method: "DELETE", body: { pin: "048239" }
+        method: "DELETE", body: { motivo: "Prueba", pin: "048239" }
     })).status, 200);
     assert.deepEqual((await request("/api/v1/pedidos/resumen")).data, []);
     await request("/api/v1/productos/" + first.id + "/estado", { method: "PUT", body: { activo: 1 } });
@@ -153,6 +163,7 @@ test("acumula consumos por mesa y cobra domicilios según el método confirmado"
     const { db, request, setToken } = await setup(t);
     const login = await request("/api/v1/login", { method: "POST", body: { usuario: "ronaldo", contraseña: "mana123" } });
     setToken(login.data.token);
+    assert.equal((await request("/api/v1/caja/abrir", { method: "POST", body: { base: 0 } })).status, 201);
     const { data: [product] } = await request("/api/v1/menu");
     const body = { items: [{ producto_id: product.id, cantidad: 1, precio: 1 }] };
     const table = { ...body, tipo: "mesa", mesa: 12 };
@@ -261,6 +272,13 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await post("/menu/inicial", { categorias: [group] })).status, 409);
     const menu = (await request("/menu")).data;
     assert.equal(menu.length, 2);
+    assert.equal((await request("/api/v1/caja/abrir", { method: "POST", body: { base: 50000 } })).status, 201);
+    assert.equal((await put("/personalizacion", { nombre: "Nuevo nombre", papel: 58, color: "#4070ab", tema: "claro" })).status, 200);
+    assert.equal((await request("/api/v1/personalizacion")).data.nombre, "Nuevo nombre");
+    const oferta = { nombre: "Dúo", precio: 3000, dias: [0,1,2,3,4,5,6],
+        items: [{ producto_id: menu[0].id, cantidad: 2 }] };
+    const ofertaLocal = (await post("/promociones", oferta)).data.id;
+    const anaShift = (await request("/api/v1/caja")).data.actual;
     const order = id => post("/pedidos", { tipo: "mesa", mesa: 3, items: [{ producto_id: id, cantidad: 1 }] });
     const number = (await order(menu[0].id)).data.numero_pedido;
     const toggle = "/productos/" + menu[0].id + "/estado";
@@ -284,6 +302,14 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     }
     setToken(original);
     assert.equal((await post("/restaurante/pin", { pin: "048239" })).status, 201);
+    assert.equal((await request("/api/v1/caja/abrir", { method: "POST", body: { base: 0 } })).status, 201);
+    assert.notEqual((await request("/api/v1/personalizacion")).data.nombre, "Nuevo nombre");
+    assert.equal((await post("/promociones", oferta)).status, 409);
+    assert.equal((await request("/api/v1/promociones/" + ofertaLocal, { method: "DELETE" })).status, 404);
+    assert.equal((await request("/api/v1/caja")).data.actual.base, 0);
+    assert.equal((await request("/api/v1/caja/" + anaShift.id + "/gastos", {
+        method: "POST", body: { concepto: "Ajeno", valor: 100 }, key: "otro-local"
+    })).status, 409);
     assert.equal((await put(toggle, { activo: 1 })).status, 404);
     assert.equal((await put("/categorias/" + menu[0].categoria_id, { nombre: "Ajena" })).status, 404);
     assert.equal((await put("/productos/" + menu[0].id, { nombre: "Ajeno", precio: 1 })).status, 404);
@@ -295,12 +321,38 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await put(toggle, { activo: 1 })).status, 200);
     assert.equal((await request("/pedidos/resumen")).data.length, 1);
     assert.equal((await post("/pedidos/" + number + "/cobrar", { metodo_transferencia: 0 })).status, 200);
+    assert.equal((await request("/api/v1/caja")).data.actual.esperado, 400000);
     assert.equal((await request("/estadisticas_dia")).data.total_ventas, 3500);
-    const remove = pin => request("/pedidos/eliminar_todos", { method: "DELETE", body: { pin } });
+    const remove = pin => request("/pedidos/eliminar_todos", { method: "DELETE", body: { pin, motivo: "Duplicado" } });
     assert.equal((await remove("048239")).status, 403);
     assert.equal((await request("/pedidos/resumen")).data.length, 1);
+    const extra = { restaurante_id: local.id, usuario: "luis", nombre: "Luis", contraseña: "temporal456" };
+    assert.equal((await post("/super/administradores", extra)).status, 403);
+    setToken(owner);
+    const second = await post("/super/administradores", extra);
+    assert.equal(second.status, 201);
+    await login("luis", "temporal456");
+    assert.equal((await request("/api/v1/auditoria")).status, 403);
+    assert.equal((await remove("582096")).status, 403);
+    const changed = await post("/clave", { contraseña: "personal456" });
+    setToken(changed.data.token);
     assert.equal((await remove("582096")).status, 200);
+    setToken(ana);
+    const [entry] = (await request("/api/v1/auditoria")).data;
+    assert.equal(entry.usuario, "luis");
+    assert.equal(entry.administrador_id, second.data.id);
+    assert.equal(entry.masivo, 1);
+    assert.equal(entry.motivo, "Duplicado");
+    assert.equal(entry.total_centavos, 350000);
+    assert.equal(entry.items.length, 2);
+    const after = (await request("/api/v1/caja")).data.actual;
+    assert.equal(after.eliminados, 1);
+    assert.equal(after.valor_eliminado, 350000);
+    assert.equal(after.esperado, 50000);
+    assert.equal((await post("/caja/" + after.id + "/cerrar", { ...after, contado: 50000, pin: "582096" })).status, 200);
+    assert.equal((await request("/api/v1/caja/historial/" + after.id)).data.valor_eliminado, 350000);
     setToken(original);
+    assert.deepEqual((await request("/api/v1/auditoria")).data, []);
     assert.ok((await request("/pedidos/resumen")).data.length > 0);
     setToken(owner);
     assert.equal((await put("/super/administradores/" + create.data.id + "/clave", { contraseña: "nueva-temporal" })).status, 200);
@@ -339,6 +391,7 @@ test("editar el menú conserva los consumos anteriores y exige revisar precios d
     const post = (path, body) => request("/api/v1" + path, { method: "POST", body });
     const put = (path, body) => request("/api/v1" + path, { method: "PUT", body });
     setToken((await post("/login", { usuario: "ronaldo", contraseña: "mana123" })).data.token);
+    assert.equal((await request("/api/v1/caja/abrir", { method: "POST", body: { base: 0 } })).status, 201);
     const category = await post("/categorias", { nombre: "Especiales de temporada" });
     assert.equal(category.status, 201);
     const categoria_id = category.data.id;
@@ -385,4 +438,222 @@ test("el límite del PIN se comparte entre las dos rutas de eliminación", async
     for (let i = 0; i < 15; i++)
         assert.equal((await request("/pedidos/eliminar_por_numero", { method: "DELETE" })).status, 403);
     assert.equal((await request("/api/v1/pedidos/eliminar_todos", { method: "DELETE" })).status, 429);
+});
+
+test("caja por turno, gastos, arqueo y cobros posteriores al cierre", async t => {
+    const { request, db, setToken } = await setup(t);
+    const post = (path, body, key) => request("/api/v1" + path, { method: "POST", body, key });
+    const current = async () => (await request("/api/v1/caja")).data.actual;
+    setToken((await post("/login", { usuario: "ronaldo", contraseña: "mana123" })).data.token);
+    const pin = "048239";
+    await post("/restaurante/pin", { pin });
+    const [product] = (await request("/api/v1/menu")).data;
+    const items = [{ producto_id: product.id, cantidad: 1 }];
+    const mesa = { tipo: "mesa", mesa: 99, items };
+    assert.equal((await post("/pedidos", mesa)).status, 409);
+    const open = base => post("/caja/abrir", { base });
+    assert.equal((await open(-1)).status, 400);
+    assert.deepEqual((await Promise.all([open(500000), open(500000)])).map(r => r.status).sort(), [201,409]);
+    const { id } = await current();
+    db.prepare("UPDATE cajas SET apertura=datetime('now','-1 day') WHERE id=?").run(id);
+    const paid = (await post("/pedidos", mesa)).data.numero_pedido;
+    const collect = n => post("/pedidos/" + n + "/cobrar", { metodo_transferencia: 0 });
+    assert.equal((await collect(paid)).status, 200);
+    const pending = (await post("/pedidos", mesa)).data.numero_pedido;
+    assert.equal((await post("/pedidos", { tipo: "domicilio", cliente: "Cliente de prueba", telefono: "3001234567",
+        direccion: "Calle 10 #12-34", referencia: "Puerta grande", costo_domicilio: 4000,
+        metodo_transferencia: 1, pago_confirmado: true, items })).status, 201);
+    const stale = await current();
+    const spend = valor => post("/caja/" + id + "/gastos", { concepto: "Hielo", valor }, "gasto-prueba");
+    assert.equal((await spend(100000)).status, 201);
+    assert.equal((await spend(100000)).status, 200);
+    assert.equal((await spend(200000)).status, 409);
+    const shift = await current();
+    assert.equal(shift.esperado, 400000 + product.precio * 100);
+    assert.equal(shift.transferencia, (product.precio + 4000) * 100);
+    assert.equal(shift.pedidos, 2);
+    assert.ok(shift.pendientes >= 1);
+    const close = fields => post("/caja/" + id + "/cerrar", { ...shift, contado: shift.esperado - 100, pin, ...fields });
+    assert.equal((await close({ pin: "123456" })).status, 403);
+    assert.equal((await close({ esperado: stale.esperado })).status, 409);
+    assert.equal((await close({})).status, 400);
+    assert.equal((await close({ observacion: "Falta un peso" })).status, 200);
+    assert.equal(await current(), null);
+    assert.equal((await request("/api/v1/pedidos/eliminar_todos", { method: "DELETE", body: { pin } })).status, 409);
+    assert.equal((await collect(pending)).status, 409);
+    assert.equal((await request("/api/v1/pedidos/eliminar_por_numero", {
+        method: "DELETE", body: { numero_pedido: paid, pin }
+    })).status, 409);
+    await open(0);
+    assert.equal((await current()).esperado, 0);
+    assert.equal((await collect(pending)).status, 200);
+    assert.equal((await current()).efectivo, product.precio * 100);
+    const history = (await request("/api/v1/caja/historial")).data;
+    assert.equal(history[0].esperado, shift.esperado);
+    assert.equal((await request("/api/v1/caja/historial/" + id)).data.movimientos.length, 1);
+});
+
+test("empleado cobra, elimina con PIN, registra gastos y cierra sin acceder al historial", async t => {
+    const { request, setToken } = await setup(t, { user: "root", password: "propietario-demo" });
+    const post = (path, body) => request("/api/v1" + path, { method: "POST", body });
+    const login = async (usuario, contraseña) => {
+        const result = await post("/login", { usuario, contraseña });
+        assert.equal(result.status, 200);
+        setToken(result.data.token);
+        return result.data.token;
+    };
+    const pin = "048239";
+    const manager = await login("ronaldo", "mana123");
+    await post("/restaurante/pin", { pin });
+    const baseProduct = (await request("/menu")).data[0];
+    const combo = await post("/promociones", { nombre: "Combo del turno", precio: 30000,
+        dias: [0,1,2,3,4,5,6], items: [{ producto_id: baseProduct.id, cantidad: 3 }] });
+    const owner = await login("root", "propietario-demo");
+    const local = (await request("/api/v1/super/restaurantes")).data.find(r => r.administradores.some(a => a.usuario === "ronaldo"));
+    const account = { restaurante_id: local.id, perfil: "empleado", nombre: "Luz", usuario: "luz", contraseña: "temporal123" };
+    const result = await post("/super/administradores", account);
+    assert.equal(result.status, 201);
+    const profile = perfil => request("/api/v1/super/administradores/" + result.data.id + "/perfil", {
+        method: "PUT", body: { perfil }
+    });
+    await login("luz", account.contraseña);
+    assert.equal((await request("/menu")).status, 403);
+    const changed = await post("/clave", { contraseña: "personal123" });
+    assert.equal(changed.data.admin.rol, "empleado");
+    const employee = changed.data.token;
+    setToken(employee);
+    assert.equal((await profile("admin")).status, 403);
+    assert.equal((await post("/promociones", {})).status, 403);
+    assert.equal((await request("/api/v1/promociones/1", { method: "DELETE" })).status, 403);
+    assert.equal((await request("/api/v1/personalizacion")).status, 200);
+    assert.equal((await request("/api/v1/personalizacion", { method: "PUT", body: {} })).status, 403);
+    for (const path of ["/auditoria", "/estadisticas_dia", "/caja/historial", "/caja/historial/1",
+        "/pedidos", "/usuarios", "/super/restaurantes", "/categorias"]) {
+        assert.equal((await request("/api/v1" + path)).status, 403, path);
+    }
+    assert.equal((await request("/estadisticas_dia")).status, 403);
+    assert.equal((await post("/caja/abrir", { base: 50000 })).status, 201);
+    const shift = (await request("/api/v1/caja")).data.actual;
+    assert.deepEqual(Object.keys(shift).sort(), ["apertura", "id", "revision"]);
+    const expense = () => request("/api/v1/caja/" + shift.id + "/gastos", {
+        method: "POST", body: { concepto: "Hielo", valor: 20000 }, key: "hielo-luz"
+    });
+    assert.equal((await expense()).status, 201);
+    assert.equal((await expense()).status, 200);
+    assert.equal((await request("/pedidos/eliminar_todos", { method: "DELETE", body: { pin, motivo: "Prueba" } })).status, 403);
+    assert.equal((await post("/productos", {})).status, 403);
+    const [product] = (await request("/api/v1/menu")).data;
+    const items = [{ producto_id: product.id, cantidad: 1 }];
+    assert.equal((await post("/pedidos", { items, torre: "A", apartamento: "1", metodo_transferencia: 0 })).status, 403);
+    const offer = (await request("/api/v1/menu?venta=1")).data.find(p => p.id === combo.data.id);
+    assert.equal(offer.precio, 30000);
+    const staffSale = await post("/pedidos", { tipo: "mesa", mesa: 87, items: [{ producto_id: offer.id, cantidad: 1 }] });
+    assert.equal(staffSale.data.total, 30000);
+    const order = await post("/pedidos", { tipo: "mesa", mesa: 89, items });
+    assert.equal(order.status, 201);
+    const number = order.data.numero_pedido;
+    const receipt = (await request("/pedidos/resumen")).data.find(o => o.numero_pedido === number);
+    assert.equal(receipt.items[0].producto, product.nombre);
+    const pay = () => post("/pedidos/" + number + "/cobrar", { metodo_transferencia: 0 });
+    assert.equal((await pay()).status, 200);
+    const delivery = await post("/pedidos", { tipo: "domicilio", cliente: "Cliente de prueba",
+        telefono: "3001234567", direccion: "Calle 10 #12-34", costo_domicilio: 4000,
+        metodo_transferencia: 1, pago_confirmado: true, items });
+    assert.equal(delivery.data.estado_pago, "pagado");
+    const remove = (numero_pedido, pin, motivo) => request("/api/v1/pedidos/eliminar_por_numero", {
+        method: "DELETE", body: { numero_pedido, motivo, pin }
+    });
+    const n = delivery.data.numero_pedido;
+    assert.equal((await remove(n, "123456", "Duplicado")).status, 403);
+    assert.equal((await remove(n, pin, "")).status, 400);
+    assert.equal((await remove(n, pin, "Duplicado")).status, 200);
+    assert.equal((await request("/api/v1/auditoria")).status, 403);
+    setToken(manager);
+    assert.equal((await request("/api/v1/auditoria")).data[0].usuario, "luz");
+    const live = (await request("/api/v1/caja")).data.actual;
+    assert.equal(live.movimientos[0].usuario, "luz");
+    assert.equal(live.esperado, 30000 + product.precio * 100);
+    assert.equal(live.transferencia, 0);
+    setToken(employee);
+    const close = revision => post("/caja/" + shift.id + "/cerrar", { revision, contado: 50000, pin });
+    assert.equal((await close(shift.revision)).status, 409);
+    assert.equal((await close((await request("/api/v1/caja")).data.actual.revision)).status, 200);
+    assert.ok(!(await request("/pedidos/resumen")).data.some(o => o.numero_pedido === number));
+    assert.equal((await pay()).status, 404);
+    assert.equal((await remove(number, pin, "Prueba")).status, 404);
+    setToken(manager);
+    assert.equal((await request("/api/v1/caja/historial")).data[0].cierra, "luz");
+    setToken(owner);
+    assert.equal((await profile("admin")).status, 200);
+    setToken(employee);
+    assert.equal((await request("/menu")).status, 401);
+    const elevated = await login("luz", "personal123");
+    assert.equal((await request("/api/v1/auditoria")).status, 200);
+    setToken(owner);
+    assert.equal((await profile("empleado")).status, 200);
+    setToken(elevated);
+    assert.equal((await request("/api/v1/auditoria")).status, 401);
+});
+
+test("personalización del restaurante valida la imagen y conserva los ajustes del comprobante", async t => {
+    const { request, setToken } = await setup(t);
+    const login = await request("/api/v1/login", { method: "POST", body: { usuario: "ronaldo", contraseña: "mana123" } });
+    setToken(login.data.token);
+    const url = "/api/v1/personalizacion";
+    const original = (await request(url)).data;
+    assert.equal(original.nombre, login.data.admin.restaurante);
+    assert.equal(original.papel, 80);
+    const settings = { nombre: "Maná", nit: "12345-6", direccion: "Calle 10", telefono: "3001234567",
+        redes: "@mana", mensaje: "Gracias por tu visita", color: "#eecc00", papel: 58, tema: "claro",
+        logo: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=" };
+    const save = changes => request(url, { method: "PUT", body: { ...settings, ...changes } });
+    assert.equal((await save({ restaurante_id: 999 })).status, 200);
+    for (const changes of [{ color: "red" }, { nombre: " " }, { tema: "rojo" }, { papel: 75 },
+        { logo: "data:image/svg+xml;base64,AAAA" }, { logo: "data:image/png;base64,AAAA" }, { mensaje: "a".repeat(221) }])
+        assert.equal((await save(changes)).status, 400);
+    assert.deepEqual((await request(url)).data, settings);
+    assert.equal((await save({ logo: "" })).data.logo, "");
+});
+
+test("combos por día: precio fijo, disponibilidad, retiro y conservación del pedido", async t => {
+    const { request, setToken, db } = await setup(t);
+    const send = (url, body, method = "POST") => request("/api/v1" + url, { method, body });
+    setToken((await send("/login", { usuario: "ronaldo", contraseña: "mana123" })).data.token);
+    await send("/caja/abrir", { base: 0 });
+    const [a,b] = (await request("/menu")).data;
+    const dates = db.prepare("SELECT date('now','-5 hours') hoy, date('now','-5 hours','+1 day') manana, strftime('%w','now','-5 hours') dia").get();
+    const deal = { nombre: "Combo ranchero", precio: 30000, fecha: dates.hoy,
+        items: [{ producto_id: a.id, cantidad: 3 }, { producto_id: b.id, cantidad: 1 }] };
+    const add = changes => send("/promociones", { ...deal, ...changes });
+    const sale = async () => (await request("/api/v1/menu?venta=1")).data.filter(p => p.promocion);
+    const order = (id, price = 30000) => send("/pedidos", { tipo: "mesa", mesa: 98,
+        items: [{ producto_id: id, cantidad: 2, precio_esperado: price }] });
+    assert.equal((await add({ fecha: "2026-02-30" })).status, 400);
+    assert.equal((await add({ precio: -1 })).status, 400);
+    assert.equal((await add({ items: [{ producto_id: a.id, cantidad: 0 }] })).status, 400);
+    const future = await add({ fecha: dates.manana });
+    assert.equal(future.status, 201);
+    assert.equal((await order(future.data.id)).status, 409);
+    assert.deepEqual(await sale(), []);
+    const { id } = (await add({})).data;
+    assert.equal((await sale())[0].id, id);
+    assert.ok((await sale())[0].descripcion.includes("3 × " + a.nombre));
+    assert.equal((await add({ items: [{ producto_id: id, cantidad: 1 }] })).status, 409);
+    assert.equal((await order(id, 1)).status, 409);
+    const toggle = activo => send("/productos/" + a.id + "/estado", { activo }, "PUT");
+    await toggle(0);
+    assert.deepEqual(await sale(), []);
+    assert.equal((await order(id)).status, 409);
+    await toggle(1);
+    const placed = await order(id);
+    assert.equal(placed.data.total, 60000);
+    assert.equal((await send("/promociones/" + id, undefined, "DELETE")).status, 200);
+    assert.equal((await order(id)).status, 409);
+    const ticket = (await request("/pedidos/resumen")).data.find(o => o.numero_pedido === placed.data.numero_pedido);
+    assert.equal(ticket.total, 60000);
+    assert.equal(ticket.items[0].cantidad, 2);
+    assert.ok(ticket.items[0].descripcion.includes("1 × " + b.nombre));
+    const weekly = await add({ fecha: null, dias: [Number(dates.dia)] });
+    assert.equal((await sale())[0].id, weekly.data.id);
+    assert.equal((await send("/productos/" + weekly.data.id + "/estado", { activo: 0 }, "PUT")).status, 404);
 });

@@ -23,6 +23,9 @@ function registerManagement(router, db, em) {
     });
     router.post("/super/administradores", async (req,res) => {
         const { nombre, usuario, contraseña, restaurante_id, restaurante } = req.body || {};
+        const perfil = req.body?.perfil ?? "admin";
+        if (!["admin", "empleado"].includes(perfil) || (perfil === "empleado" && !restaurante_id))
+            throw new HttpError(400, "Perfil inválido para este restaurante.");
         const username = required(usuario);
         const name = required(nombre);
         const hash = await encode(contraseña);
@@ -37,10 +40,24 @@ function registerManagement(router, db, em) {
                 local = result.lastInsertRowid;
             } else if (!Number.isSafeInteger(local) || !db.prepare("SELECT 1 FROM restaurantes WHERE id=?").get(local))
                 throw new HttpError(404, "Restaurante no encontrado.");
-            return db.prepare(`INSERT INTO usuarios(nombre,apellido,usuario,contraseña,restaurante_id,temporal)
-                VALUES(?,'',?,?,?,1)`).run(name, username, hash, local).lastInsertRowid;
+            return db.prepare(`INSERT INTO usuarios(nombre,apellido,usuario,contraseña,restaurante_id,temporal,perfil)
+                VALUES(?,'',?,?,?,1,?)`).run(name, username, hash, local, perfil).lastInsertRowid;
         });
-        res.status(201).json({ id, mensaje: "Administrador registrado." });
+        res.status(201).json({ id, mensaje: perfil === "empleado" ? "Empleado registrado." : "Administrador registrado." });
+    });
+    router.put("/super/administradores/:id/perfil", (req, res) => {
+        const perfil = req.body?.perfil;
+        if (!["admin", "empleado"].includes(perfil)) throw new HttpError(400, "Perfil inválido.");
+        transaction(db, () => {
+            const user = db.prepare("SELECT * FROM usuarios WHERE id=? AND rol='admin'").get(req.params.id);
+            if (!user) throw new HttpError(404, "Cuenta no encontrada.");
+            if (user.perfil === perfil) return;
+            if (perfil === "empleado" && !db.prepare("SELECT 1 FROM usuarios WHERE restaurante_id=? AND perfil='admin' AND id<>?")
+                .get(user.restaurante_id, user.id))
+                throw new HttpError(409, "El restaurante debe conservar al menos un administrador.");
+            db.prepare("UPDATE usuarios SET perfil=?, version=version+1 WHERE id=?").run(perfil, user.id);
+        });
+        res.json({ mensaje: "Perfil actualizado." });
     });
     router.put("/super/administradores/:id/clave", async (req,res) => {
         const hash = await encode(req.body?.contraseña);
@@ -59,7 +76,20 @@ function registerManagement(router, db, em) {
         res.json({ mensaje: active ? "Restaurante habilitado." : "Restaurante deshabilitado." });
     });
     router.use((req,res,next) => {
-        if (req.admin.rol !== "admin" || !req.localId) throw new HttpError(403, "Se requiere una cuenta de restaurante.");
+        if (!["admin", "empleado"].includes(req.admin.rol) || !req.localId) throw new HttpError(403, "Se requiere una cuenta de restaurante.");
+        next();
+    });
+    // Lista cerrada de operaciones, también para las rutas antiguas sin /api/v1.
+    router.use((req, res, next) => {
+        if (req.admin.rol !== "empleado") return next();
+        if (!req.admin.configurado || !req.admin.pin_configurado)
+            throw new HttpError(403, "El administrador debe configurar el menú y el PIN.");
+        const allowed = req.method === "GET"
+            ? ["/menu", "/pedidos/resumen", "/caja", "/personalizacion"].includes(req.path)
+            : (req.method === "DELETE" && req.path === "/pedidos/eliminar_por_numero") ||
+              (req.method === "POST" && (["/pedidos", "/caja/abrir"].includes(req.path) ||
+                /^\/caja\/\d+\/(cerrar|gastos)$/.test(req.path) || /^\/pedidos\/\d+\/cobrar$/.test(req.path)));
+        if (!allowed) throw new HttpError(403, "Esta operación requiere un administrador.");
         next();
     });
     router.get("/usuarios", async (req, res) => res.json(await listUsers(em, req.localId)));

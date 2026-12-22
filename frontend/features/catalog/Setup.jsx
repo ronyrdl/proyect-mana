@@ -8,8 +8,8 @@ const product = () => ({ key: ++sequence });
 const category = () => ({ key: ++sequence, products: [product()] });
 function PinFields() {
     return <section className="panel stack">
-        <h2>PIN de eliminación</h2>
-        <p className="muted">Elige de 6 a 12 dígitos. Los administradores de este restaurante necesitarán el mismo PIN para eliminar pedidos o borrar el historial.</p>
+        <h2>PIN del restaurante</h2>
+        <p className="muted">Elige de 6 a 12 dígitos. Los administradores de este restaurante necesitarán el mismo PIN para cerrar caja, eliminar pedidos o borrar el historial.</p>
         {["pin", "confirmarPin"].map(name => <label className="field" key={name}>
             {name === "pin" ? "Crear PIN" : "Confirmar PIN"}
             <input name={name} type="password" inputMode="numeric" pattern="[0-9]{6,12}" minLength={6}

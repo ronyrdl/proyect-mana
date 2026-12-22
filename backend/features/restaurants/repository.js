@@ -7,12 +7,12 @@ async function listRestaurants(em) {
         fields: ["id", "nombre", "activo"], orderBy: { id: "desc" }
     });
     const admins = await em.find(User, { rol: "admin" }, {
-        fields: ["id", "nombre", "usuario", "temporal", "restaurante_id"], orderBy: { id: "asc" }
+        fields: ["id", "nombre", "usuario", "temporal", "perfil", "restaurante_id"], orderBy: { id: "asc" }
     });
     const groups = new Map();
-    for (const { id, nombre, usuario, temporal, restaurante_id } of admins) {
+    for (const { id, nombre, usuario, temporal, perfil, restaurante_id } of admins) {
         if (!groups.has(restaurante_id)) groups.set(restaurante_id, []);
-        groups.get(restaurante_id).push({ id, nombre, usuario, temporal });
+        groups.get(restaurante_id).push({ id, nombre, usuario, temporal, perfil });
     }
     return restaurants.map(({ id, nombre, activo }) => ({
         id, nombre, activo, administradores: groups.get(id) || []

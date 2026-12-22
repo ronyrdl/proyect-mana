@@ -1,7 +1,9 @@
 function prepareOrders(db) {
     const product = db.prepare(`
-        SELECT p.precio,p.nombre,c.etiqueta FROM productos p JOIN categorias c ON c.id = p.categoria_id
+        SELECT p.precio,p.nombre,c.etiqueta,m.contenido FROM productos p JOIN categorias c ON c.id = p.categoria_id
+        LEFT JOIN ofertas_menu m ON m.id=p.id
         WHERE p.id = ? AND p.activo = 1 AND c.restaurante_id = ?
+          AND (m.id IS NULL OR (m.vigente=1 AND m.disponibles=1 AND m.retirada=0))
     `);
     const nextNumber = db.prepare("UPDATE secuencia_pedidos SET ultimo = ultimo + 1 WHERE id = 1 RETURNING ultimo");
     const openTable = db.prepare("SELECT numero_pedido FROM ordenes WHERE restaurante_id = ? AND tipo = 'mesa' AND mesa = ? AND estado_pago = 'abierto'");
@@ -17,7 +19,7 @@ function prepareOrders(db) {
     const findRequest = db.prepare("SELECT huella, respuesta FROM solicitudes_pedido WHERE usuario_id = ? AND clave = ?");
     const saveRequest = db.prepare("INSERT INTO solicitudes_pedido VALUES (?, ?, ?, ?)");
     const orderSelect = `
-        SELECT o.*, COALESCE((SELECT SUM(CAST(ROUND(i.precio * 100) AS INTEGER) * i.cantidad)
+        SELECT o.*, EXISTS(SELECT 1 FROM cajas WHERE id=o.caja_id AND cierre IS NOT NULL) AS caja_cerrada, COALESCE((SELECT SUM(CAST(ROUND(i.precio * 100) AS INTEGER) * i.cantidad)
                                FROM orden_items i WHERE i.numero_pedido = o.numero_pedido), 0) AS subtotal_centavos
         FROM ordenes o WHERE o.restaurante_id = ?
     `;

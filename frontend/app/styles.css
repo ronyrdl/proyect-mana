@@ -13,3 +13,7 @@
 @import "../shared/print.css";
 @import "../features/restaurants/management.css";
 @import "../features/catalog/editor.css";
+@import "../features/cash/cash.css";
+@import "../features/audit/audit.css";
+@import "../features/branding/branding.css";
+@import "../features/promotions/promotions.css";

@@ -1,0 +1,10 @@
+.audit { overflow-wrap: anywhere; grid-template-columns: minmax(0,1fr); }
+.audit-filters { display: flex; align-items: end; flex-wrap: wrap; gap: .8rem; }
+.audit-filters label { flex: 1 1 12rem; min-width: 0; }
+.audit .receipt-lines { margin: 0; }
+@media print {
+    .audit { display: block; --muted: #444; --orange-text: #903800; --border: #aaa; }
+    .audit-filters { display: none; }
+    .audit .panel { display: block; break-inside: avoid; background: white; margin-bottom: 1rem; padding: .7rem; }
+    .audit .panel > * { margin-bottom: .4rem; }
+}

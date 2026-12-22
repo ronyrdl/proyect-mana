@@ -17,6 +17,8 @@ export const subDestination = order => order.tipo === "mesa" ? `${units(order.it
 export const stateLabel = { abierto: "Cuenta abierta", pendiente: "Pago pendiente", pagado: "Pagado" };
 
 const icons = {
+    palette: "M12 3a9 9 0 1 0 0 18c4 0-2-6 3-6h3c5 0 4-12-6-12ZM7 11h.5M10 7h.5M15 8h.5M17 11h.5",
+    cash: "M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12h1m12 0h1",
     home: "M3 10l9-7 9 7v10h-6v-6H9v6H3z", menu: "M4 6h16M4 12h12M4 18h8",
     bag: "M5 8h14l1 13H4zM9 9V6a3 3 0 0 1 6 0v3", sales: "M4 4v16h17M8 15v-4m5 4V7m5 8V5",
     grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",

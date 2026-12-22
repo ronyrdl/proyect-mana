@@ -1,0 +1,7 @@
+.promo-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.25rem; align-items:start; overflow-wrap:anywhere; }
+.promo-grid .stack, .promo-grid .field { grid-template-columns:minmax(0,1fr); }
+.promo-grid select { width:100%; }
+.promo-item { display:grid; grid-template-columns:minmax(0,1fr) 4.6rem auto; align-items:center; gap:.6rem; }
+.promo-item small { display:block; }
+.product-button.promo-card { border-color:var(--orange-text); background:var(--tint); }
+@media(max-width:1020px) { .promo-grid { grid-template-columns:minmax(0,1fr); } }

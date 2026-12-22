@@ -15,6 +15,7 @@ export function Access({ logout, accept }) {
                 if (contraseña !== confirmar) throw new Error("Las contraseñas no coinciden.");
                 accept(await api("/clave", { method: "POST", body: { contraseña } }));
             }}><Password label="Nueva contraseña"/><Password label="Repetir contraseña" name="confirmar"/></Form>
-        </section> : admin.rol === "superadmin" ? <Restaurants/> : <Setup/>}
+        </section> : admin.rol === "superadmin" ? <Restaurants/> : admin.rol === "empleado" ?
+            <p className="panel">El administrador debe configurar el menú y el PIN antes de iniciar el turno.</p> : <Setup/>}
     </main>;
 }

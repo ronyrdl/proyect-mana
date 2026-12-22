@@ -1,3 +1,4 @@
+const { registerPromotions, saleMenu } = require("../promotions");
 const repository = require("./repository");
 const { encodePin } = require("../../shared/security/passwords");
 const { randomUUID } = require("node:crypto");
@@ -23,7 +24,7 @@ function registerCatalog(router, db, em) {
     const categories = db.prepare("SELECT id, etiqueta AS nombre FROM categorias WHERE restaurante_id=? ORDER BY id");
     const addCategory = db.prepare("INSERT INTO categorias(nombre,etiqueta,restaurante_id) VALUES(?,?,?)");
     const addProduct = db.prepare("INSERT INTO productos(nombre,precio,descripcion,categoria_id) VALUES(?,?,?,?)");
-    const toggle = db.prepare(`UPDATE productos SET activo=? WHERE id=? AND categoria_id IN
+    const toggle = db.prepare(`UPDATE productos SET activo=? WHERE id=? AND id NOT IN (SELECT producto_id FROM promociones) AND categoria_id IN
         (SELECT id FROM categorias WHERE restaurante_id=?)`);
 
     const setPin = db.prepare(`UPDATE restaurantes SET pin_hash=? WHERE id=? AND pin_hash IS NULL
@@ -70,8 +71,9 @@ function registerCatalog(router, db, em) {
         initializePin(req, await encodePin(req.body?.pin));
         res.status(201).json({ mensaje: "PIN del restaurante guardado." });
     });
-    router.get("/menu", async (req, res) => res.json(await repository.menu(em, req.localId)));
-    router.get("/menu/:categoria", async (req, res) => res.json(await repository.menu(em, req.localId, req.params.categoria)));
+    registerPromotions(router, db, transaction);
+    router.get("/menu", async (req, res) => res.json(saleMenu(db, req.localId, await repository.menu(em, req.localId), req.query.venta === "1")));
+    router.get("/menu/:categoria", async (req, res) => res.json(saleMenu(db, req.localId, await repository.menu(em, req.localId, req.params.categoria), true)));
     router.get("/categorias", async (req, res) => res.json(await repository.categories(em, req.localId)));
     function saveCategory(req, res) {
         const name = label(req.body?.nombre);
@@ -92,7 +94,7 @@ function registerCatalog(router, db, em) {
         const fields = productFields(req.body);
         const id = transaction(db, () => {
             const current = req.params.id && db.prepare(`SELECT p.id,p.categoria_id FROM productos p
-                JOIN categorias c ON p.categoria_id=c.id WHERE p.id=? AND c.restaurante_id=?`)
+                JOIN categorias c ON p.categoria_id=c.id WHERE p.id=? AND c.restaurante_id=? AND p.id NOT IN (SELECT producto_id FROM promociones)`)
                 .get(req.params.id, req.localId);
             if (req.params.id && !current) throw new HttpError(404, "Producto no encontrado.");
             const category = current?.categoria_id ?? req.body.categoria_id;
