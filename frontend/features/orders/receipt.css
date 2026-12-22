@@ -1,0 +1,28 @@
+.receipt-lines li { display: flex; justify-content: space-between; gap: .65rem; padding: .32rem 0; font-size: .88rem; }
+.receipt-lines strong { white-space: nowrap; }
+.receipt-lines small { display: block; }
+.receipt-layout { display: grid; grid-template-columns: minmax(0, 450px) minmax(0, 1fr); gap: clamp(.9rem, 4vw, 2.4rem); align-items: center; }
+.receipt {
+    color-scheme: light; background: #f9f5f1; color: #121111; border: 1px solid #bfb8af; border-radius: 6px;
+    box-shadow: 0 12px 40px #0006; overflow: hidden;
+}
+.receipt > header { text-align: center; font-size: 1.45rem; font-weight: 850; overflow-wrap: anywhere; }
+.receipt > footer {
+    display: flex; align-items: center; justify-content: center; gap: .5rem;
+    margin: 0 1.35rem; padding: .85rem 0; border-top: 1px dashed #aa9f95;
+    color: #514740; font-size: .75rem; break-inside: avoid;
+}
+.receipt .brand { gap: .35rem; }
+.receipt .brand-mark { background: transparent; width: 28px; height: 28px; }
+.receipt .brand-mark img { width: 20px; height: 20px; }
+.receipt .brand-word { font-size: .85rem; }
+.receipt .brand-word small { font-size: .42rem; }
+.receipt > header, .receipt-body { padding: 1rem 1.35rem; }
+.receipt small, .receipt .brand-word small, .receipt dt { color: #463d37; }
+.receipt-status { padding: .85rem 1rem; border-block: 3px solid #141414; text-align: center; font-size: clamp(1.15rem, 2.6vw, 1.7rem); font-weight: 920; }
+.receipt-heading { display: flex; justify-content: space-between; gap: .5rem; font-size: .78rem; }
+.receipt-body section { border-top: 1px dashed #aa9f95; margin-top: .9rem; padding-top: .7rem; }
+.receipt-body h3 { font-size: .7rem; letter-spacing: .09em; text-transform: uppercase; margin-bottom: .4rem; }
+.receipt-body .totals, .receipt-body .grand-total { border-color: #aa9f95; }
+.receipt-body .grand-total dd { color: #111; }
+.receipt-tools p { margin: .5rem 0 .9rem; }

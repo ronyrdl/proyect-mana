@@ -1,0 +1,25 @@
+@media print {
+    :root { background: white; color: black; color-scheme: light; }
+    .layout { display: block; padding: 0; }
+    .sidebar, .topbar, .heading, .toast-slot, .receipt-tools, dialog { display: none !important; }
+    .workspace { width: auto; padding: 0; }
+    .content { transform: none !important; opacity: 1 !important; }
+    @page comprobante { margin: 0; }
+    .page-comprobante { page: comprobante; padding-block: 4mm; }
+    .receipt-layout { display: block; }
+    .receipt { width: min(90mm, 100%); margin-inline: auto; border: 0; box-shadow: none; color: black; background: white; }
+    .receipt-status, .receipt-lines li, .receipt-heading { break-inside: avoid; }
+    .page-ventas .content > :not(.sales-print) { display: none; }
+    .page-ventas .sales-print { display: block; }
+    .payment-report + .payment-report { break-before: page; }
+    .sales-print tr { break-inside: avoid; }
+    .sales-print tbody tr:nth-last-child(2) { break-after: avoid; }
+    .sales-print tr > :last-child:not(.report-title) { text-align: right; white-space: nowrap; }
+    .sales-print .report-title { text-align: left; padding: 0 0 1rem; border-bottom: 2px solid #bf5000; }
+    .report-title p { font-size: 10pt; margin-bottom: .4rem; }
+    .report-title h2 { font-size: 20pt; }
+    .report-subtotal, .report-total { font-weight: 750; }
+    .report-total { text-align: right; font-size: 14pt; break-before: avoid; }
+    .sales-print table { border-collapse: collapse; width: 100%; margin: .8rem 0; text-align: left; }
+    .sales-print th, .sales-print td { border-bottom: 1px solid #888; padding: .42rem; }
+}

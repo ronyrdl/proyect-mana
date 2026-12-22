@@ -1,0 +1,15 @@
+@import "../shared/base.css";
+@import "../features/auth/login.css";
+@import "../shared/forms.css";
+@import "../features/catalog/catalog.css";
+@import "../features/orders/checkout.css";
+@import "../features/reports/dashboard.css";
+@import "../features/orders/orders.css";
+@import "../features/orders/receipt.css";
+@import "../features/reports/sales.css";
+@import "../features/catalog/availability.css";
+@import "../shared/overlays.css";
+@import "../shared/responsive.css";
+@import "../shared/print.css";
+@import "../features/restaurants/management.css";
+@import "../features/catalog/editor.css";

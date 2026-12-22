@@ -16,7 +16,7 @@ function handleError(error, req, res, next) {
     if (error.type === "entity.too.large") {
         return res.status(413).json({ mensaje: "La solicitud supera el tamaño permitido." });
     }
-    if (error.code === "ERR_SQLITE_ERROR" && [5, 6].includes(error.errcode & 255)) {
+    if (/^SQLITE_(BUSY|LOCKED)/.test(error.code || "")) {
         res.set("Retry-After", "1");
         return res.status(503).json({ mensaje: "La base de datos está ocupada. Intenta de nuevo." });
     }

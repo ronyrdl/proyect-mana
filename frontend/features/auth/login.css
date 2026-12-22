@@ -1,0 +1,14 @@
+.login { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.login-art {
+    min-height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 9rem;
+    padding: clamp(1.5rem, 5vw, 4.6rem); border-right: 1px solid var(--border);
+    background: linear-gradient(0deg, #0c0c0d 0%, #0c0c0d22 65%, #0c0c0da0 100%), url("/img/foto-prototipo.png") center / cover;
+}
+.login-copy h1 { font-size: clamp(2.3rem, 5.6vw, 5.1rem); }
+.login-copy p { margin-top: .8rem; color: #cdc7c5; max-width: 29rem; }
+.login-main { min-height: 590px; display: grid; align-items: center; justify-items: center; padding: clamp(1.4rem, 4vw, 4rem); }
+.login-form { width: min(100%, 410px); gap: 1.25rem; }
+.login-form h2 { font-size: clamp(2rem, 4vw, 3rem); margin: .4rem 0; }
+.login-form .btn { min-height: 52px; }
+.login-error { padding: .65rem .8rem; border-radius: 8px; background: #302126; }
+.session-loading { max-width: 31rem; padding: 1.4rem; margin: 20vh auto; text-align: center; color: var(--muted); }

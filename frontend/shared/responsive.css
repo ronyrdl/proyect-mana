@@ -1,0 +1,36 @@
+@media (max-width: 1090px) {
+    .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .checkout-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+    .layout { display: block; padding-bottom: 66px; }
+    .sidebar { position: fixed; z-index: 5; inset: auto 0 0; height: auto; padding: .25rem .25rem max(.25rem, env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--border); }
+    .sidebar-brand, .account, .logout { display: none; }
+    .sidebar nav { grid-template-columns: repeat(5, 1fr); gap: .2rem; }
+    .sidebar nav a { justify-content: center; flex-direction: column; gap: .25rem; font-size: .68rem; padding-inline: .1rem; }
+    .workspace { padding: .7rem .9rem 1.5rem; }
+    .topbar { justify-content: space-between; margin-bottom: .9rem; }
+    .mobile-brand, .mobile-signout { display: inline-flex; }
+    .topbar .cart-button { margin-left: auto; }
+    .login { grid-template-columns: 1fr; }
+    .login-art { gap: 4rem; min-height: 260px; border-right: 0; border-bottom: 1px solid var(--border); }
+    .login-main { min-height: 0; padding-block: 1.7rem; }
+    .receipt-layout { grid-template-columns: 1fr; }
+    .toast-slot { bottom: 4.35rem; }
+}
+@media (max-width: 520px) {
+    .home-highlight { gap: .6rem; min-height: 145px; grid-template-columns: 1.4fr 1fr; }
+    .chart.mini { min-height: 92px; gap: .25rem; }
+    .analytics-grid { grid-template-columns: 1fr; }
+    .order-grid { grid-template-columns: minmax(2.4rem, .7fr) minmax(0, 1fr) auto; gap: .35rem; }
+    .order-labels { display: none; }
+    .order-method { display: none; }
+    .order-toggle .badge { grid-column: 2; grid-row: 2; }
+    .order-toggle > strong { grid-column: 3; grid-row: 1; }
+    .order-detail { grid-template-columns: 1fr; }
+    .recent-row { grid-template-columns: 2.65rem minmax(0, 1fr) auto; }
+    .recent-row .badge { grid-column: 2; grid-row: 2; }
+    .recent-row > strong { grid-column: 3; grid-row: 1; }
+    .cart-items li { grid-template-columns: minmax(0, 1fr) auto; }
+    .cart-items .line-total { grid-column: 2; justify-self: end; }
+}

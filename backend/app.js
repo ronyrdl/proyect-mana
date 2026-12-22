@@ -1,11 +1,12 @@
-const { registerManagement } = require("./management");
+const { RequestContext } = require("@mikro-orm/core");
+const { registerManagement } = require("./features/restaurants/routes");
 const path = require("node:path");
 const express = require("express");
-const { createAuth, limitAttempts } = require("./auth");
-const { registerCatalog } = require("./catalog");
-const { registerOrders } = require("./orders");
-const { registerReports } = require("./reports");
-const { HttpError, handleError } = require("./http");
+const { createAuth, limitAttempts } = require("./features/auth/routes");
+const { registerCatalog } = require("./features/catalog/routes");
+const { registerOrders } = require("./features/orders/routes");
+const { registerReports } = require("./features/reports/routes");
+const { HttpError, handleError } = require("./shared/http");
 
 const publicDir = path.join(__dirname, "..", "public");
 const oldPages = {
@@ -19,7 +20,7 @@ const oldCategories = {
     men: "Menu infantil", adicionales: "Adicionales", bebidas: "Bebidas", promosiones: "Promociones"
 };
 
-function createApp(db, config) {
+function createApp({ db, orm }, config) {
     const app = express();
     // Compose expone solo Caddy y mantiene el puerto de Express en la red interna.
     if (config.behindCaddy) app.set("trust proxy", 1);
@@ -45,7 +46,8 @@ function createApp(db, config) {
     app.use(express.static(publicDir));
 
     const router = express.Router();
-    const auth = createAuth(db, config);
+    router.use((req, res, next) => RequestContext.create(orm.em, next));
+    const auth = createAuth(db, config, orm.em);
     const tenMinutes = 10 * 60 * 1000;
     router.use(express.json({ limit: "512kb" }), (req, res, next) => {
         res.set("Cache-Control", "no-store");
@@ -59,10 +61,8 @@ function createApp(db, config) {
     router.use(auth.requireAdmin);
     router.get("/verificar", (req, res) => res.json({ mensaje: "Sesión válida", admin: req.admin }));
     router.post("/clave", auth.change);
-    registerManagement(router, db);
-    const users = db.prepare("SELECT id, nombre, apellido, usuario FROM usuarios WHERE restaurante_id=? ORDER BY id");
-    router.get("/usuarios", (req, res) => res.json(users.all(req.localId)));
-    registerCatalog(router, db);
+    registerManagement(router, db, orm.em);
+    registerCatalog(router, db, orm.em);
     registerOrders(router, db, [limitAttempts(15, tenMinutes), auth.requirePin]);
     registerReports(router, db);
     app.use("/api/v1", router, (req, res, next) => next(new HttpError(404, "Ruta no encontrada.")));

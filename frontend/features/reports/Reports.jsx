@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { OrderAction, RecentOrders } from "./orders.jsx";
-import { useApp, useResource } from "./state.jsx";
-import { destination, Empty, Heading, Icon, money, Resource, sqlDate, timeZone, units } from "./ui.jsx";
+import { OrderAction, RecentOrders } from "../orders/Orders.jsx";
+import { useApp, useResource } from "../../shared/state.jsx";
+import { destination, Heading, Icon, money, Resource, sqlDate, timeZone, units } from "../../shared/ui.jsx";
 
 const days = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
 const hours = new Intl.DateTimeFormat("es-CO", { timeZone, hour: "2-digit", hourCycle: "h23" });

@@ -1,0 +1,17 @@
+.highlight { display: grid; gap: 1rem; padding: clamp(1.2rem, 4vw, 3rem); border: 1px solid #3b2b21; border-radius: 20px; background: radial-gradient(ellipse at 80% 15%, #2e2016 0%, transparent 65%), var(--panel); }
+.home-highlight { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; min-height: 220px; }
+.highlight > strong, .highlight > div:not(.chart) > strong { display: block; margin: .15rem 0; font-size: clamp(1.85rem, 5vw, 4rem); letter-spacing: -.065em; line-height: 1.17; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: .8rem 0; }
+.metric { min-height: 120px; }
+.metric .eyebrow { color: var(--muted); }
+.metric > strong { display: block; font-size: clamp(1.1rem, 2.4vw, 1.7rem); letter-spacing: -.04em; margin: .65rem 0 .3rem; overflow-wrap: anywhere; }
+.metric p.muted { font-size: .77rem; }
+.chart { display: flex; align-items: stretch; gap: clamp(2px, .5vw, 9px); min-height: 155px; margin-top: .85rem; }
+.chart.mini { min-height: 150px; gap: .45rem; margin: 0; }
+.bar-column { flex: 1 1 0; display: grid; grid-template-rows: 1fr auto; min-width: 0; text-align: center; }
+.chart:not(.mini) .bar-column { grid-template-rows: 1fr 1.2rem; }
+.bar-column small { font-size: .62rem; padding-top: .22rem; }
+.bar-track { display: flex; align-items: flex-end; width: 100%; min-height: 100%; }
+.bar-fill { width: 100%; max-width: 32px; margin-inline: auto; border-radius: 6px 6px 1px 1px; background: linear-gradient(0deg, #8b3705, var(--orange)); transform-origin: bottom; }
+.recent-row, .sales-row { display: grid; grid-template-columns: minmax(3.2rem, .5fr) minmax(0, 1.5fr) minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .75rem 0; border-top: 1px solid var(--border); font-size: .87rem; }
+.recent-row:hover, .sales-row:hover { color: var(--orange-text); }

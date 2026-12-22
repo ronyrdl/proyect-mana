@@ -1,6 +1,7 @@
-const { matches, encode } = require("./passwords");
+const { User } = require("./User");
+const { matches, encode } = require("../../shared/security/passwords");
 const { SignJWT, jwtVerify } = require("jose");
-const { HttpError } = require("./http");
+const { HttpError } = require("../../shared/http");
 
 const tokenOptions = { issuer: "mana", audience: "mana-admin" };
 
@@ -23,8 +24,10 @@ function limitAttempts(max, interval) {
     };
 }
 
-function createAuth(db, { jwtSecret }) {
-    const userByName = db.prepare("SELECT id, contraseña, version FROM usuarios WHERE usuario=?");
+function createAuth(db, { jwtSecret }, em) {
+    const credentials = usuario => em.findOne(User, { usuario }, {
+        fields: ["id", "contraseña", "version"]
+    });
     const userById = db.prepare(`
         SELECT u.id,u.usuario,u.nombre,u.apellido,u.rol,u.temporal,u.version,u.restaurante_id,
                r.nombre AS restaurante, r.activo, r.pin_hash IS NOT NULL AS pin_configurado,
@@ -53,7 +56,7 @@ function createAuth(db, { jwtSecret }) {
         if (typeof usuario !== "string" || !usuario.trim() || usuario.length > 100 ||
             typeof contraseña !== "string" || !contraseña || contraseña.length > 256)
             throw new HttpError(400, "Ingresa un usuario y una contraseña válidos.");
-        const record = userByName.get(usuario.trim());
+        const record = await credentials(usuario.trim());
         const valid = await matches(contraseña, record?.contraseña || "scrypt$" + "0".repeat(32) + "$" + "0".repeat(128));
         if (!record || !valid) throw new HttpError(401, "Usuario o contraseña incorrectos.");
         await session(res, lookup(record.id, record.version));
@@ -74,7 +77,7 @@ function createAuth(db, { jwtSecret }) {
         if (!admin.temporal) throw new HttpError(403, "No hay una contraseña temporal.");
         const password = req.body?.contraseña;
         const hash = await encode(password);
-        if (await matches(password, userByName.get(admin.usuario).contraseña))
+        if (await matches(password, (await credentials(admin.usuario)).contraseña))
             throw new HttpError(400, "Elige una contraseña diferente de la temporal.");
         const updated = db.prepare("UPDATE usuarios SET contraseña=?, temporal=0, version=version+1 WHERE id=? AND version=?")
             .run(hash, admin.id, admin.version);

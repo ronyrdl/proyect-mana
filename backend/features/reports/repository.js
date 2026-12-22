@@ -1,6 +1,6 @@
-const { transaction } = require("./database");
+const { transaction } = require("../../infrastructure/database");
 
-function registerReports(router, db) {
+function createDailyReport(db) {
     const paid = "o.restaurante_id = ? AND o.estado_pago = 'pagado' AND o.fecha_pago >= ? AND o.fecha_pago < ?";
     const catalog = `FROM orden_items i JOIN ordenes o ON o.numero_pedido = i.numero_pedido
         WHERE ${paid}`;
@@ -34,20 +34,17 @@ function registerReports(router, db) {
                COUNT(*) AS total
         FROM ordenes o WHERE ${paid} GROUP BY metodo
     `);
-    router.get("/estadisticas_dia", (req, res) => {
-        const result = transaction(db, () => {
-            const { fecha, desde, hasta } = bounds.get();
-            const metodos_pago = { efectivo: 0, transferencia: 0 };
-            for (const { metodo, total } of payments.all(req.localId, desde, hasta)) metodos_pago[metodo] = total;
-            return {
-                fecha, ...summary.get(req.localId, desde, hasta),
-                productos_por_categoria: category.all(req.localId, desde, hasta),
-                producto_mas_vendido: topProduct.get(req.localId, desde, hasta) || { nombre: "N/A", categoria: "N/A", cantidad: 0 },
-                metodos_pago
-            };
-        }, "DEFERRED");
-        res.json(result);
-    });
+    return localId => transaction(db, () => {
+        const { fecha, desde, hasta } = bounds.get();
+        const metodos_pago = { efectivo: 0, transferencia: 0 };
+        for (const { metodo, total } of payments.all(localId, desde, hasta)) metodos_pago[metodo] = total;
+        return {
+            fecha, ...summary.get(localId, desde, hasta),
+            productos_por_categoria: category.all(localId, desde, hasta),
+            producto_mas_vendido: topProduct.get(localId, desde, hasta) || { nombre: "N/A", categoria: "N/A", cantidad: 0 },
+            metodos_pago
+        };
+    }, "DEFERRED");
 }
 
-module.exports = { registerReports };
+module.exports = { createDailyReport };

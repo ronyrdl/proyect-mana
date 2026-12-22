@@ -1,13 +1,13 @@
 # Moke
 
-Sistema de pedidos para el restaurante Moke. Express sirve la API y el panel en React, con animaciones de Motion. El panel permite consultar el menú, abrir y cobrar cuentas por mesa y gestionar domicilios, consultar el historial, imprimir comprobantes, generar reportes de ventas y controlar la disponibilidad por producto.
+Moke es un sistema de pedidos para varios restaurantes. Express sirve la API y el panel en React, con animaciones de Motion. El panel permite consultar el menú, abrir y cobrar cuentas por mesa y gestionar domicilios, consultar el historial, imprimir comprobantes, generar reportes de ventas y controlar la disponibilidad por producto.
 
 ## Ejecutar
 
-Requiere Node.js 22.13 o posterior.
+Requiere Node.js 22.17 o posterior. La imagen de producción usa Node.js 24.
 
 ```bash
-npm ci
+npm ci --ignore-scripts
 npm run superadmin
 npm start
 ```
@@ -17,6 +17,26 @@ Al iniciar, esbuild compila `frontend/` a `public/build/`. Durante el desarrollo
 Abre [http://localhost:3000](http://localhost:3000). Para probar la copia local puedes usar el usuario `ronaldo` y la contraseña `mana123`.
 
 En el primer arranque local, Express copia `mana.db` a `.data/mana.db`. Los cambios del panel se guardan en esa copia y las contraseñas heredadas se convierten a hashes scrypt al abrirla. Si ya tienes una base de trabajo en otra ubicación, puedes usarla directamente con `MANA_DB_PATH`. Para abrir una copia de prueba y ejecutar las verificaciones de la API usa `npm test`.
+
+## Organización por funcionalidad
+
+Los directorios `backend/features` y `frontend/features` utilizan los mismos módulos.
+
+| Módulo | Responsabilidad |
+| --- | --- |
+| `auth` | Inicio de sesión, credenciales y cambio de contraseña |
+| `restaurants` | Restaurantes, administradores y estado de las cuentas |
+| `catalog` | Alta del menú, categorías, precios y disponibilidad |
+| `orders` | Carrito, pedidos, cobros y comprobantes |
+| `reports` | Resumen diario, estadísticas y ventas |
+
+El punto de entrada de React es `frontend/app/main.jsx`. Los estilos se importan en orden desde `frontend/app/styles.css`. Los componentes y utilidades comunes están en `frontend/shared`.
+
+Express monta las rutas en `backend/app.js`. Cada petición usa su propio contexto MikroORM. El restaurante se obtiene de la sesión validada. Cada consulta de negocio debe incluir ese ámbito, directamente o por medio de su categoría o pedido. El contexto por sí solo no filtra restaurantes.
+
+`backend/infrastructure/database` inicializa MikroORM y ejecuta las migraciones existentes sobre SQLite. Las entidades de usuarios, restaurantes, productos y categorías cubren las consultas del ORM. Los repositorios de pedidos y reportes usan SQL preparado en la misma conexión. Las transacciones nativas deben ser síncronas. No uses generación automática del esquema con estas entidades parciales.
+
+El despliegue actual usa un proceso con un volumen persistente. Antes de añadir réplicas, evalúa la concurrencia de escritura, migra el SQL específico de SQLite y comparte los límites de intentos entre procesos.
 
 ## Administrar Moke
 

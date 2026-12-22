@@ -5,10 +5,10 @@ const path = require("node:path");
 const { createServer } = require("node:http");
 const { Duplex } = require("node:stream");
 const { test } = require("node:test");
-const { openDatabase } = require("../backend/database");
+const { openDatabase } = require("../backend/infrastructure/database");
 const { createApp } = require("../backend/app");
 
-function setup(t, bootstrap, behindCaddy = false) {
+async function setup(t, bootstrap, behindCaddy = false) {
     const folder = mkdtempSync(path.join(tmpdir(), "mana-api-"));
     const config = {
         bootstrap,
@@ -17,12 +17,12 @@ function setup(t, bootstrap, behindCaddy = false) {
         seedPath: path.join(__dirname, "..", "mana.db"),
         jwtSecret: "clave-temporal-de-pruebas-express-mana",
     };
-    const db = openDatabase(config);
-    t.after(() => {
-        db.close();
+    const { db, orm } = await openDatabase(config);
+    t.after(async () => {
+        await orm.close(true);
         rmSync(folder, { recursive: true, force: true });
     });
-    const server = createServer(createApp(db, config));
+    const server = createServer(createApp({ db, orm }, config));
     let token;
     function request(url, { method = "GET", body, key, forwarded } = {}) {
         const payload = body === undefined ? "" : JSON.stringify(body);
@@ -65,7 +65,7 @@ function setup(t, bootstrap, behindCaddy = false) {
 }
 
 test("mantiene el catálogo, registra pedidos completos y protege el historial", async t => {
-    const { config, db, request, setToken } = setup(t);
+    const { config, db, request, setToken } = await setup(t);
     assert.equal((await request("/api/v1/health")).status, 200);
     assert.equal((await request("/api/v1/pedidos")).status, 401);
     assert.equal((await request("/api/v1/login", { method: "POST", body: { usuario: "ronaldo", contraseña: "incorrecta" } })).status, 401);
@@ -150,7 +150,7 @@ test("mantiene el catálogo, registra pedidos completos y protege el historial",
 });
 
 test("acumula consumos por mesa y cobra domicilios según el método confirmado", async t => {
-    const { db, request, setToken } = setup(t);
+    const { db, request, setToken } = await setup(t);
     const login = await request("/api/v1/login", { method: "POST", body: { usuario: "ronaldo", contraseña: "mana123" } });
     setToken(login.data.token);
     const { data: [product] } = await request("/api/v1/menu");
@@ -227,7 +227,7 @@ test("acumula consumos por mesa y cobra domicilios según el método confirmado"
 });
 
 test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones", async t => {
-    const { request, setToken, config } = setup(t, { user: "root", password: "propietario-demo" });
+    const { request, setToken, config } = await setup(t, { user: "root", password: "propietario-demo" });
     const post = (url, body) => request("/api/v1" + url, { method: "POST", body });
     const put = (url, body) => request("/api/v1" + url, { method: "PUT", body });
     const login = async (usuario, contraseña) => {
@@ -268,7 +268,21 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await order(menu[0].id)).status, 409);
     assert.equal((await order(menu[1].id)).data.total, 3500);
     assert.equal((await request("/menu/Bebidas")).data.length, 1);
+    assert.deepEqual((await request("/menu/bEbIdAs")).data, [menu[1]]);
+    const users = (await request("/usuarios")).data;
+    assert.deepEqual(users.map(user => user.usuario), ["ana"]);
+    assert.deepEqual(Object.keys(users[0]).sort(), ["apellido", "id", "nombre", "usuario"]);
     const original = await login("ronaldo", "mana123");
+    // El ayudante captura el token al construir cada petición.
+    const concurrent = await Promise.all(Array.from({ length: 12 }, (_, index) => {
+        setToken(index % 2 ? ana : original);
+        return request("/api/v1/menu");
+    }));
+    for (const [index, result] of concurrent.entries()) {
+        assert.equal(result.status, 200);
+        assert.equal(result.data.some(row => row.id === menu[1].id), Boolean(index % 2));
+    }
+    setToken(original);
     assert.equal((await post("/restaurante/pin", { pin: "048239" })).status, 201);
     assert.equal((await put(toggle, { activo: 1 })).status, 404);
     assert.equal((await put("/categorias/" + menu[0].categoria_id, { nombre: "Ajena" })).status, 404);
@@ -307,21 +321,21 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await request("/verificar")).data.admin.configurado, 1);
 });
 
-test("la migración conserva el catálogo y los pedidos al reiniciar", t => {
-    const { db, config } = setup(t, { user: "owner", password: "prueba-inicial" });
+test("la migración conserva el catálogo y los pedidos al reiniciar", async t => {
+    const { db, config } = await setup(t, { user: "owner", password: "prueba-inicial" });
     const snapshot = connection => ["usuarios", "categorias", "productos", "ordenes", "orden_items"].map(table =>
         connection.prepare("SELECT * FROM " + table + " ORDER BY rowid").all());
     const saved = snapshot(db);
-    const reopened = openDatabase(config);
+    const reopened = await openDatabase(config);
     try {
-        assert.deepEqual(snapshot(reopened), saved);
-        assert.deepEqual(reopened.prepare("PRAGMA foreign_key_check").all(), []);
-        assert.throws(() => openDatabase({ ...config, requireNewOwner: true }), /Ya existe/);
-    } finally { reopened.close(); }
+        assert.deepEqual(snapshot(reopened.db), saved);
+        assert.deepEqual(reopened.db.prepare("PRAGMA foreign_key_check").all(), []);
+        await assert.rejects(() => openDatabase({ ...config, requireNewOwner: true }), /Ya existe/);
+    } finally { await reopened.orm.close(true); }
 });
 
 test("editar el menú conserva los consumos anteriores y exige revisar precios desactualizados", async t => {
-    const { request, setToken } = setup(t);
+    const { request, setToken } = await setup(t);
     const post = (path, body) => request("/api/v1" + path, { method: "POST", body });
     const put = (path, body) => request("/api/v1" + path, { method: "PUT", body });
     setToken((await post("/login", { usuario: "ronaldo", contraseña: "mana123" })).data.token);
@@ -354,7 +368,7 @@ test("editar el menú conserva los consumos anteriores y exige revisar precios d
 
 test("los límites de acceso separan clientes solo detrás de Caddy", async t => {
     for (const proxy of [true, false]) {
-        const { request } = setup(t, null, proxy);
+        const { request } = await setup(t, null, proxy);
         const login = forwarded => request("/api/v1/login", { method: "POST", forwarded, body: {} });
         for (let i = 0; i < 20; i++) assert.equal((await login("192.0.2.1")).status, 400);
         const limited = await login("192.0.2.1");
@@ -365,7 +379,7 @@ test("los límites de acceso separan clientes solo detrás de Caddy", async t =>
 });
 
 test("el límite del PIN se comparte entre las dos rutas de eliminación", async t => {
-    const { request, setToken } = setup(t);
+    const { request, setToken } = await setup(t);
     const login = await request("/login", { method: "POST", body: { usuario: "ronaldo", contraseña: "mana123" } });
     setToken(login.data.token);
     for (let i = 0; i < 15; i++)

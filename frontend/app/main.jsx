@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { AppContext, navigate, readCart, request } from "./state.jsx";
-import { Brand, cartTotal, Icon, money, units } from "./ui.jsx";
-import { Catalog, Checkout } from "./storefront.jsx";
-import { Orders, Receipt } from "./orders.jsx";
-import { Access, Availability, MenuEditor } from "./management.jsx";
-import { Home, Sales } from "./reports.jsx";
-import "./mana.css";
+import { AppContext, navigate, readCart, request } from "../shared/state.jsx";
+import { Brand, cartTotal, Icon, money, units } from "../shared/ui.jsx";
+import { Login } from "../features/auth/Login.jsx";
+import { Access } from "../features/auth/Access.jsx";
+import { Catalog } from "../features/catalog/Catalog.jsx";
+import { Availability } from "../features/catalog/Availability.jsx";
+import { MenuEditor } from "../features/catalog/MenuEditor.jsx";
+import { Checkout } from "../features/orders/Checkout.jsx";
+import { Orders } from "../features/orders/Orders.jsx";
+import { Receipt } from "../features/orders/Receipt.jsx";
+import { Home, Sales } from "../features/reports/Reports.jsx";
+import "./styles.css";
 
 const links = [
     ["inicio", "Inicio", "home"], ["menu", "Menú", "menu"], ["pedidos", "Pedidos", "bag"],
@@ -27,43 +32,6 @@ function useRoute() {
     let param = "";
     try { param = decodeURIComponent(rawParam); } catch { /* Invalid old bookmark. */ }
     return [routes.has(fragment) ? fragment : "inicio", param];
-}
-
-function Login({ onLogin }) {
-    const [pending, setPending] = useState(false);
-    const [showPassword, setShowPassword] = useState(false);
-    const [error, setError] = useState("");
-    return <main className="login">
-        <aside className="login-art"><Brand/><div className="login-copy"><h1>Pedidos claros,<br/>Servicio rápido</h1>
-            <p>Todo lo que tu equipo necesita para vender, cobrar y entregar.</p></div></aside>
-        <div className="login-main">
-            <motion.form className="login-form stack" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-                onSubmit={async event => {
-                    event.preventDefault();
-                    if (pending) return;
-                    const data = new FormData(event.currentTarget);
-                    setPending(true);
-                    setError("");
-                    try {
-                        await onLogin({ usuario: data.get("usuario"), contraseña: data.get("contraseña") });
-                    } catch (error) {
-                        setError(error.message);
-                    } finally {
-                        setPending(false);
-                    }
-                }}>
-                <header><p className="eyebrow">Bienvenido de nuevo</p><h2>Inicia sesión</h2><p className="muted">Ingresa con tu cuenta de Moke.</p></header>
-                <label className="field">Usuario<input name="usuario" autoComplete="username" maxLength={100} required/></label>
-                <div className="field"><label htmlFor="password">Contraseña</label><div className="password-field">
-                    <input id="password" name="contraseña" type={showPassword ? "text" : "password"} autoComplete="current-password" maxLength={256} required/>
-                    <button type="button" aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                        onClick={() => setShowPassword(value => !value)}><Icon name="eye"/></button>
-                </div></div>
-                {error && <p className="login-error error" role="alert">{error}</p>}
-                <motion.button className="btn primary full" type="submit" disabled={pending} whileTap={{ scale: .98 }}>{pending ? "Ingresando…" : "Entrar al sistema"}<Icon name="chevron"/></motion.button>
-            </motion.form>
-        </div>
-    </main>;
 }
 
 function Layout({ admin, route, param, cart, logout }) {

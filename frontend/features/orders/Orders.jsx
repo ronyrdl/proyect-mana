@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { navigate, useApp, useResource } from "./state.jsx";
-import { Badge, Brand, destination, Empty, Heading, Icon, Modal, money, normalize, PaymentOptions, Resource, Search, subDestination, timestamp } from "./ui.jsx";
+import { navigate, useApp, useResource } from "../../shared/state.jsx";
+import { Badge, destination, Empty, Heading, Icon, Modal, money, normalize, PaymentOptions, Resource, Search, subDestination, timestamp } from "../../shared/ui.jsx";
 
 export function OrderAction({ action, order, onClose, onDone }) {
     const { api, notify } = useApp();
@@ -49,7 +49,7 @@ export function OrderAction({ action, order, onClose, onDone }) {
     </Modal>;
 }
 
-function ProductLines({ items }) {
+export function ProductLines({ items }) {
     return <ul className="receipt-lines">{items.map((item, index) => <li key={index}>
         <span>{item.cantidad} × {item.producto || "Producto archivado"}{item.descripcion && <small>{item.descripcion}</small>}</span>
         <strong>{money(item.precio * item.cantidad)}</strong>
@@ -114,53 +114,5 @@ export function Orders({ selected }) {
             </div> : <Empty>No hay pedidos que coincidan.</Empty>;
         }}</Resource>
         {action && <OrderAction {...action} onClose={() => setAction(null)} onDone={resource.reload}/>}
-    </>;
-}
-
-function receiptState(order) {
-    if (order.estado_pago === "pagado") return "PAGADO · NO COBRAR";
-    if (order.metodo_pago === "Transferencia") return "TRANSFERENCIA PENDIENTE";
-    return "COBRAR " + money(order.monto_a_cobrar);
-}
-
-export function Receipt({ number }) {
-    const resource = useResource("/pedidos/resumen");
-    const { notify, admin } = useApp();
-    return <>
-        <Heading label="Comprobante" title={`Pedido #${number}`}><a className="btn" href={`#pedidos/${number}`}>Volver a pedidos</a></Heading>
-        <Resource {...resource}>{records => {
-            const order = records.find(item => item.numero_pedido === Number(number));
-            if (!order) return <Empty>El pedido ya no está disponible.</Empty>;
-            return <div className="receipt-layout">
-                <article className="receipt">
-                    <header>{admin.restaurante || "Comprobante"}</header>
-                    <h2 className="receipt-status">{receiptState(order)}</h2>
-                    <div className="receipt-body">
-                        <div className="receipt-heading"><strong>#{order.numero_pedido}</strong><span>{timestamp(order.fecha)}</span></div>
-                        <section><h3>{order.tipo === "mesa" ? "Mesa" : "Cliente / Destino"}</h3><strong>{destination(order)}</strong>
-                            {order.tipo === "domicilio" && <><p>{order.direccion}</p><p>Tel. {order.telefono}</p>{order.referencia && <p>Referencia · {order.referencia}</p>}</>}
-                            {order.metodo_pago && <p>{order.metodo_pago}{order.cambio ? " · Paga con " + money(order.cambio) : ""}</p>}
-                            {order.estado_pago !== "pagado" && order.metodo_pago === "Transferencia" &&
-                                <p>Verifica la transferencia de {money(order.monto_a_cobrar)} antes de entregar.</p>}
-                        </section>
-                        <section><h3>Productos</h3><ProductLines items={order.items}/></section>
-                        <dl className="totals"><div><dt>Subtotal</dt><dd>{money(order.subtotal)}</dd></div>
-                            {order.tipo === "domicilio" && <div><dt>Envío</dt><dd>{money(order.costo_domicilio)}</dd></div>}
-                            <div className="grand-total"><dt>Total</dt><dd>{money(order.total)}</dd></div>
-                        </dl>
-                    </div>
-                    <footer>Generado con <Brand/></footer>
-                </article>
-                <div className="receipt-tools">
-                    <h2>Comprobante {order.tipo === "domicilio" ? "de entrega" : "del pedido"}</h2>
-                    <p className="muted">Imprime el pedido o guárdalo como PDF.</p>
-                    <button className="btn primary full" onClick={async () => {
-                        const records = await resource.reload(true);
-                        if (!records?.some(item => item.numero_pedido === order.numero_pedido)) return notify("No se pudo verificar el estado del pedido.");
-                        requestAnimationFrame(() => window.print());
-                    }}><Icon name="print"/> Imprimir comprobante</button>
-                </div>
-            </div>;
-        }}</Resource>
     </>;
 }

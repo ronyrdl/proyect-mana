@@ -1,0 +1,16 @@
+.catalog-controls, .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1.25rem; }
+.catalog-controls .search { flex: 1 1 17rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .35rem; flex: 2 1 25rem; }
+.filters a { padding: .62rem .79rem; border-radius: 9px; color: var(--muted); font-weight: 750; font-size: .8rem; white-space: nowrap; }
+.filters a:hover { color: var(--orange-text); }
+.filters a.active { background: var(--orange); color: #170b04; }
+.product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: .6rem; }
+.product-button {
+    display: flex; align-items: center; justify-content: space-between; gap: .65rem; min-height: 70px;
+    padding: .7rem .8rem; background: var(--panel); color: inherit; border: 1px solid var(--border);
+    border-radius: 11px; text-align: left; overflow-wrap: anywhere;
+}
+.product-button:hover:not(:disabled) { border-color: var(--orange); background: #24201c; }
+.product-button small { display: block; margin-top: .22rem; }
+.product-category { color: var(--orange-text); font-weight: 700; }
+.product-button .icon { color: var(--orange-text); }

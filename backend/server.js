@@ -1,20 +1,20 @@
 const { createServer } = require("node:http");
 const { createApp } = require("./app");
 const { readConfig } = require("./config");
-const { openDatabase } = require("./database");
+const { openDatabase } = require("./infrastructure/database");
 
-function start(config = readConfig()) {
-    const db = openDatabase(config);
+async function start(config = readConfig()) {
+    const storage = await openDatabase(config);
     let server;
     try {
-        server = createServer(createApp(db, config));
+        server = createServer(createApp(storage, config));
     } catch (error) {
-        db.close();
+        await storage.orm.close(true);
         throw error;
     }
-    const closeDatabase = () => {
+    const closeDatabase = async () => {
         server.off("close", closeDatabase);
-        db.close();
+        await storage.orm.close(true);
     };
     server.once("close", closeDatabase);
     server.once("error", error => {
@@ -29,10 +29,12 @@ function start(config = readConfig()) {
 }
 
 if (require.main === module) {
-    const server = start();
-    for (const signal of ["SIGINT", "SIGTERM"]) {
-        process.once(signal, () => server.close());
-    }
+    start().then(server => {
+        for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close());
+    }).catch(error => {
+        console.error(error.message);
+        process.exitCode = 1;
+    });
 }
 
 module.exports = { start };

@@ -1,0 +1,13 @@
+.field { display: grid; gap: .45rem; font-size: .86rem; font-weight: 650; }
+input, select, textarea { min-width: 0; width: 100%; min-height: 44px; padding: .65rem .75rem; border: 1px solid #3b393a; border-radius: 9px; color: inherit; background: #19191b; }
+input::placeholder { color: #a29b99; }
+textarea { resize: vertical; min-height: 78px; }
+input:is([type="radio"], [type="checkbox"]) { width: auto; min-height: 0; accent-color: var(--orange); }
+.check { display: flex; align-items: center; gap: .55rem; }
+select { width: auto; max-width: 100%; }
+.password-field { position: relative; }
+.password-field input { padding-right: 2.9rem; }
+.password-field button { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 43px; background: transparent; border: 0; color: var(--muted); }
+.search { position: relative; display: block; min-width: min(100%, 13rem); }
+.search .icon { position: absolute; inset: .78rem auto auto .75rem; color: var(--muted); }
+.search input { padding-left: 2.4rem; }

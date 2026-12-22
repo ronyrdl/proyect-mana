@@ -1,0 +1,23 @@
+.checkout-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: .9rem; }
+.checkout-grid h2 { margin-top: .2rem; }
+.checkout-form > .error { margin-top: .65rem; }
+.cart-items, .receipt-lines { list-style: none; padding: 0; }
+.cart-items li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .55rem; padding: .85rem 0; border-bottom: 1px solid var(--border); }
+.cart-items li:last-child { border-bottom: 0; }
+.cart-items small, .recent-row small, .order-toggle small, .category-row small { display: block; margin-top: .2rem; overflow-wrap: anywhere; }
+.cart-items strong { font-size: .87rem; overflow-wrap: anywhere; }
+.quantity { display: flex; align-items: center; gap: .35rem; }
+.quantity .icon-btn { min-height: 32px; width: 31px; }
+.plain-fieldset { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; background: #111113; padding: .28rem; border-radius: 10px; }
+.choices label { padding: .67rem .6rem; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: .4rem; border: 1px solid transparent; border-radius: 8px; color: var(--muted); font-size: .85rem; font-weight: 700; }
+.choices label:has(:checked) { background: #2a211b; border-color: #9c5525; color: var(--orange-text); }
+.fields-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
+.callout { padding: .65rem .75rem; border-radius: 8px; background: #2b2119; color: #ffd1ad; font-size: .84rem; }
+.totals { display: grid; gap: .55rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--border); }
+.totals div { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.totals dt { color: var(--muted); font-size: .85rem; }
+.totals dd { font-weight: 750; white-space: nowrap; }
+.totals .grand-total { border-top: 1px solid var(--border); padding-top: .65rem; }
+.grand-total dt, .grand-total dd { font-size: 1.12rem; }
+.grand-total dd { color: var(--orange-text); }

@@ -1,0 +1,5 @@
+.dialog { padding: 0; width: min(93vw, 500px); color: inherit; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+.dialog::backdrop { background: #060507ba; }
+.dialog-content { padding: 1.2rem; display: grid; gap: .85rem; }
+.toast-slot { position: fixed; z-index: 10; right: 1rem; bottom: 1rem; max-width: min(400px, calc(100% - 2rem)); }
+.toast { padding: .7rem .85rem; border: 1px solid var(--border); border-left: 4px solid var(--orange); border-radius: 9px; background: var(--raised); box-shadow: 0 8px 26px #0008; }

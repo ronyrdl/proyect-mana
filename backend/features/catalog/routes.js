@@ -1,7 +1,8 @@
-const { encodePin } = require("./passwords");
+const repository = require("./repository");
+const { encodePin } = require("../../shared/security/passwords");
 const { randomUUID } = require("node:crypto");
-const { transaction } = require("./database");
-const { HttpError } = require("./http");
+const { transaction } = require("../../infrastructure/database");
+const { HttpError } = require("../../shared/http");
 
 function label(value, limit = 100) {
     if (typeof value !== "string" || !value.trim() || value.length > limit)
@@ -17,14 +18,8 @@ function productFields(product) {
     return [title, price, product.descripcion ? label(product.descripcion, 500) : ""];
 }
 
-function registerCatalog(router, db) {
-    const menu = `
-        SELECT p.id, p.nombre, p.precio, p.descripcion, c.etiqueta AS categoria,
-               c.id AS categoria_id, p.activo AS activa
-        FROM productos p JOIN categorias c ON c.id = p.categoria_id WHERE c.restaurante_id = ?
-    `;
-    const all = db.prepare(menu + " ORDER BY c.id,p.id");
-    const byCategory = db.prepare(menu + " AND c.etiqueta = ? COLLATE NOCASE AND p.activo = 1 ORDER BY p.id");
+function registerCatalog(router, db, em) {
+    const existing = db.prepare("SELECT 1 FROM productos p JOIN categorias c ON c.id=p.categoria_id WHERE c.restaurante_id=? LIMIT 1");
     const categories = db.prepare("SELECT id, etiqueta AS nombre FROM categorias WHERE restaurante_id=? ORDER BY id");
     const addCategory = db.prepare("INSERT INTO categorias(nombre,etiqueta,restaurante_id) VALUES(?,?,?)");
     const addProduct = db.prepare("INSERT INTO productos(nombre,precio,descripcion,categoria_id) VALUES(?,?,?,?)");
@@ -44,7 +39,7 @@ function registerCatalog(router, db) {
         const hash = await encodePin(req.body.pin);
         transaction(db, () => {
             initializePin(req, hash);
-            if (all.get(req.localId)) throw new HttpError(409, "El menú ya está configurado. Actualiza la página.");
+            if (existing.get(req.localId)) throw new HttpError(409, "El menú ya está configurado. Actualiza la página.");
             const names = new Set();
             for (const group of groups) {
                 const name = label(group?.nombre);
@@ -75,9 +70,9 @@ function registerCatalog(router, db) {
         initializePin(req, await encodePin(req.body?.pin));
         res.status(201).json({ mensaje: "PIN del restaurante guardado." });
     });
-    router.get("/menu", (req,res) => res.json(all.all(req.localId)));
-    router.get("/menu/:categoria", (req,res) => res.json(byCategory.all(req.localId, req.params.categoria)));
-    router.get("/categorias", (req,res) => res.json(categories.all(req.localId)));
+    router.get("/menu", async (req, res) => res.json(await repository.menu(em, req.localId)));
+    router.get("/menu/:categoria", async (req, res) => res.json(await repository.menu(em, req.localId, req.params.categoria)));
+    router.get("/categorias", async (req, res) => res.json(await repository.categories(em, req.localId)));
     function saveCategory(req, res) {
         const name = label(req.body?.nombre);
         const id = transaction(db, () => {

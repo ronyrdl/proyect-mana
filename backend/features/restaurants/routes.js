@@ -1,6 +1,7 @@
-const { HttpError } = require("./http");
-const { transaction } = require("./database");
-const { encode } = require("./passwords");
+const { listRestaurants, listUsers, resetPassword } = require("./repository");
+const { HttpError } = require("../../shared/http");
+const { transaction } = require("../../infrastructure/database");
+const { encode } = require("../../shared/security/passwords");
 
 function required(value) {
     if (typeof value !== "string" || !value.trim() || value.length > 100)
@@ -8,7 +9,7 @@ function required(value) {
     return value.trim();
 }
 
-function registerManagement(router, db) {
+function registerManagement(router, db, em) {
     router.use((req, res, next) => {
         if (req.admin.temporal) throw new HttpError(403, "Cambia la contraseña temporal.");
         next();
@@ -17,10 +18,8 @@ function registerManagement(router, db) {
         if (req.admin.rol !== "superadmin") throw new HttpError(403, "Acceso restringido.");
         next();
     });
-    router.get("/super/restaurantes", (req, res) => {
-        const list = db.prepare("SELECT id,nombre,activo FROM restaurantes ORDER BY id DESC").all();
-        const users = db.prepare("SELECT id,nombre,usuario,temporal FROM usuarios WHERE restaurante_id=? AND rol='admin'");
-        res.json(list.map(row => ({ ...row, administradores: users.all(row.id) })));
+    router.get("/super/restaurantes", async (req, res) => {
+        res.json(await listRestaurants(em));
     });
     router.post("/super/administradores", async (req,res) => {
         const { nombre, usuario, contraseña, restaurante_id, restaurante } = req.body || {};
@@ -45,8 +44,8 @@ function registerManagement(router, db) {
     });
     router.put("/super/administradores/:id/clave", async (req,res) => {
         const hash = await encode(req.body?.contraseña);
-        if (!db.prepare("UPDATE usuarios SET contraseña=?,temporal=1,version=version+1 WHERE id=? AND rol='admin'")
-            .run(hash, req.params.id).changes) throw new HttpError(404, "Administrador no encontrado.");
+        if (!await resetPassword(em, Number(req.params.id), hash))
+            throw new HttpError(404, "Administrador no encontrado.");
         res.json({ mensaje: "Contraseña temporal asignada." });
     });
     router.put("/super/restaurantes/:id/estado", (req,res) => {
@@ -63,5 +62,6 @@ function registerManagement(router, db) {
         if (req.admin.rol !== "admin" || !req.localId) throw new HttpError(403, "Se requiere una cuenta de restaurante.");
         next();
     });
+    router.get("/usuarios", async (req, res) => res.json(await listUsers(em, req.localId)));
 }
 module.exports = { registerManagement };

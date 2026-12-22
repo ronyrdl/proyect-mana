@@ -1,0 +1,9 @@
+/* Administración y alta de restaurantes */
+.management { width: min(100% - 2rem, 940px); margin-inline: auto; padding: 1.5rem 0 4rem; }
+.management > header:first-child { margin-bottom: clamp(2rem, 6vw, 4rem); }
+.manage-row { display: flex; align-items: center; justify-content: space-between; gap: .9rem; flex-wrap: wrap; overflow-wrap: anywhere; }
+.user-row { border-top: 1px solid var(--border); padding-top: .9rem; }
+.user-row p { font-size: .88rem; }
+.change-key { max-width: 470px; margin: 8vh auto 0; }
+.change-key h1 { font-size: 2rem; }
+fieldset.stack { min-inline-size: 0; margin: 0; padding: 0; border: none; }

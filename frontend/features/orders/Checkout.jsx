@@ -1,42 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { navigate, pendingOrderKey, useApp, useResource } from "./state.jsx";
-import { cartTotal, Empty, Heading, Icon, Modal, money, normalize, PaymentOptions, Resource, Search } from "./ui.jsx";
-
-export function Catalog({ category }) {
-    const products = useResource("/menu");
-    const [query, setQuery] = useState("");
-    const { changeQuantity, notify, submitting } = useApp();
-    return <>
-        <Heading label="Toma de pedidos" title="¿Qué van a pedir?"><div className="actions">
-            <a className="btn" href="#editar-menu">Editar menú</a>
-            <a className="btn" href="#categorias">Deshabilitar producto</a></div></Heading>
-        <Resource {...products}>{catalog => {
-            const available = catalog.filter(product => product.activa);
-            const categories = [...new Set(available.map(product => product.categoria))];
-            const selected = categories.find(name => normalize(name) === normalize(category));
-            const matches = available.filter(product => (!selected || selected === product.categoria) &&
-                normalize(`${product.nombre} ${product.descripcion || ""}`).includes(normalize(query.trim())));
-            return <>
-                <div className="catalog-controls">
-                    <Search label="Buscar productos" value={query} onChange={setQuery}/>
-                    <nav className="filters" aria-label="Categorías del menú">
-                        {["", ...categories].map(name => <a key={name} href={name ? "#menu/" + encodeURIComponent(name) : "#menu"} className={(name || undefined) === selected ? "active" : ""} aria-current={(name || undefined) === selected ? "true" : undefined}>{name || "Todos"}</a>)}
-                    </nav>
-                </div>
-                {matches.length ? <div className="product-grid">{matches.map(product =>
-                    <motion.button className="product-button" key={product.id} type="button" disabled={submitting}
-                        whileTap={{ scale: .97 }} aria-label={`Agregar ${product.nombre}, ${product.categoria}, ${money(product.precio)}`}
-                        onClick={() => { if (changeQuantity(product, 1)) notify(`${product.nombre} agregado al carrito.`); }}>
-                        <span><strong>{product.nombre}</strong>
-                            {!selected && <small className="product-category">{product.categoria}</small>}
-                            <small>{money(product.precio)}</small></span>
-                        <Icon name="plus"/>
-                    </motion.button>)}</div> : <Empty>No se encontraron productos disponibles.</Empty>}
-            </>;
-        }}</Resource>
-    </>;
-}
+import { navigate, pendingOrderKey, useApp, useResource } from "../../shared/state.jsx";
+import { cartTotal, Heading, Icon, Modal, money, PaymentOptions } from "../../shared/ui.jsx";
 
 const emptyDraft = { tipo: "mesa", mesa: "", cliente: "", telefono: "", direccion: "", referencia: "", costo_domicilio: "", descripcion: "" };
 

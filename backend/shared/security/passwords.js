@@ -1,6 +1,6 @@
 const { Worker } = require("node:worker_threads");
 const { randomBytes, timingSafeEqual } = require("node:crypto");
-const { HttpError } = require("./http");
+const { HttpError } = require("../http");
 
 const queue = [];
 let workers = 0;

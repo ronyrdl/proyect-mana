@@ -1,5 +1,8 @@
 const { migrateTenancy } = require("./tenancy");
-const { DatabaseSync } = require("node:sqlite");
+const { MikroORM } = require("@mikro-orm/sqlite");
+const { User } = require("../../features/auth/User");
+const { Restaurant } = require("../../features/restaurants/Restaurant");
+const { Category, Product } = require("../../features/catalog/entities");
 const { constants, copyFileSync, mkdirSync } = require("node:fs");
 const { dirname } = require("node:path");
 const { randomBytes, scryptSync } = require("node:crypto");
@@ -77,7 +80,7 @@ function migrateOrders(db) {
     `);
 }
 
-function openDatabase({ dbPath, seedPath, bootstrap, requireNewOwner }) {
+async function openDatabase({ dbPath, seedPath, bootstrap, requireNewOwner }) {
     mkdirSync(dirname(dbPath), { recursive: true });
     if (seedPath) {
         try {
@@ -86,9 +89,15 @@ function openDatabase({ dbPath, seedPath, bootstrap, requireNewOwner }) {
             if (error.code !== "EEXIST") throw error;
         }
     }
-    const db = new DatabaseSync(dbPath);
+    const orm = await MikroORM.init({
+        dbName: dbPath,
+        entities: [User, Restaurant, Category, Product],
+        allowGlobalContext: false
+    });
     try {
-        db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
+        // El SQL transaccional y el ORM comparten la misma conexión y el mismo WAL.
+        const db = await orm.em.getConnection().getNativeClient();
+        db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
         transaction(db, () => {
             db.exec(`
                 CREATE TABLE IF NOT EXISTS categorias (
@@ -139,6 +148,10 @@ function openDatabase({ dbPath, seedPath, bootstrap, requireNewOwner }) {
                 INSERT OR IGNORE INTO secuencia_pedidos
                     SELECT 1, COALESCE(MAX(numero_pedido), 0) FROM ordenes;
             `);
+            db.exec(`
+                CREATE INDEX IF NOT EXISTS ordenes_restaurante_numero ON ordenes(restaurante_id, numero_pedido);
+                CREATE INDEX IF NOT EXISTS usuarios_restaurante ON usuarios(restaurante_id, id);
+            `);
             const passwords = db.prepare("SELECT id, contraseña FROM usuarios").all();
             const update = db.prepare("UPDATE usuarios SET contraseña = ? WHERE id = ?");
             for (const user of passwords) {
@@ -148,9 +161,9 @@ function openDatabase({ dbPath, seedPath, bootstrap, requireNewOwner }) {
                 update.run(`scrypt$${salt}$${hash}`, user.id);
             }
         });
-        return db;
+        return { db, orm };
     } catch (error) {
-        db.close();
+        await orm.close(true);
         throw error;
     }
 }

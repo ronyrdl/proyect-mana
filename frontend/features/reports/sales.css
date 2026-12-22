@@ -1,0 +1,14 @@
+.analytics-grid { display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr); gap: .75rem; margin-top: .75rem; }
+.sales-summary { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .8rem 1.5rem; }
+.sales-summary small { display: block; }
+.sales-summary select { margin-left: auto; }
+.distribution { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem; margin-top: .7rem; }
+.donut { width: clamp(95px, 11vw, 146px); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--orange) var(--share), #383838 0); }
+.donut strong { display: grid; place-items: center; width: 71%; aspect-ratio: 1; border-radius: 50%; background: var(--panel); }
+.distribution dl div { display: flex; gap: .6rem; justify-content: space-between; font-size: .8rem; }
+.distribution dt { color: var(--muted); }
+.category-sales ul { padding: 0; list-style: none; margin-top: .65rem; }
+.category-sales li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .22rem; margin-top: .5rem; }
+.category-sales meter { grid-column: 1 / -1; width: 100%; accent-color: var(--orange); }
+.sales-print { display: none; }
+.sales-row:last-of-type { margin-bottom: .7rem; }

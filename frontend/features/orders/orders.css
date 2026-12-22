@@ -1,0 +1,18 @@
+.order-number { font-variant-numeric: tabular-nums; font-weight: 780; }
+.badge { justify-self: start; display: inline-flex; align-items: center; white-space: nowrap; padding: .3rem .57rem; border-radius: 2rem; font-size: .74rem; font-weight: 730; }
+.badge::before { content: ""; width: .36rem; height: .36rem; margin-right: .36rem; border-radius: 50%; background: currentColor; }
+.badge.abierto { color: var(--orange-text); background: #3e2719; }
+.badge.pendiente { color: #f7d183; background: #39301e; }
+.badge.pagado { color: #90e0ac; background: #203329; }
+.badge.inactive { color: #c6c1c0; background: #29292d; }
+.orders-panel { padding-block: .25rem; }
+.order-grid { display: grid; grid-template-columns: minmax(3.4rem, .7fr) minmax(0, 1.9fr) minmax(7rem, 1.15fr) minmax(0, 1fr) auto; align-items: center; gap: .55rem; text-align: left; }
+.order-labels { padding: .65rem 0; color: var(--muted); font-size: .68rem; font-weight: 780; text-transform: uppercase; letter-spacing: .08em; }
+.order-row { border-top: 1px solid var(--border); }
+.order-toggle { border: 0; color: inherit; background: transparent; width: 100%; padding: .95rem 0; font-size: .88rem; }
+.order-toggle:hover { color: var(--orange-text); }
+.order-method { color: var(--muted); }
+.order-detail { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; padding: .8rem 0 1rem; border-top: 1px dashed #3c3737; }
+.order-detail .eyebrow { margin-bottom: .4rem; }
+.order-meta p:not(.eyebrow) { font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.order-meta .actions { margin-top: .65rem; }

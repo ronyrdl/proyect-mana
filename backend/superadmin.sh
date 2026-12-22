@@ -12,13 +12,13 @@ fi
 export MOKE_SUPER_USER MOKE_SUPER_PASSWORD
 node <<'JS'
 const { readConfig } = require("./backend/config");
-const { openDatabase } = require("./backend/database");
-try {
-    const db = openDatabase({ ...readConfig(), requireNewOwner: true });
-    db.close();
+const { openDatabase } = require("./backend/infrastructure/database");
+(async () => {
+    const { orm } = await openDatabase({ ...readConfig(), requireNewOwner: true });
+    await orm.close(true);
     console.log("Superadministrador creado. Inicia sesión en Moke.");
-} catch (error) {
+})().catch(error => {
     console.error(error.message);
     process.exitCode = 1;
-}
+});
 JS

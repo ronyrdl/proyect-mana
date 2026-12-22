@@ -1,10 +1,11 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --no-audit --no-fund
+# SQLite y esbuild incluyen binarios para Linux. Evita la compilación nativa en la VPS.
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY frontend ./frontend
 COPY public ./public
-RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+RUN npm run build && npm prune --ignore-scripts --omit=dev --no-audit --no-fund
 
 FROM node:24-bookworm-slim
 WORKDIR /app
