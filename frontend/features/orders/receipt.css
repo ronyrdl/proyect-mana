@@ -14,7 +14,6 @@
 }
 .receipt .brand { gap: .35rem; }
 .receipt .brand-mark { background: transparent; width: 28px; height: 28px; }
-.receipt .brand-mark img { width: 20px; height: 20px; }
 .receipt .brand-word { font-size: .85rem; }
 .receipt .brand-word small { font-size: .42rem; }
 .receipt > header, .receipt-body { padding: 1rem 1.35rem; }

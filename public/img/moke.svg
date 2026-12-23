@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Silueta de la mascota de BankOS</title>
+  <g fill="none" stroke="#FF6B00" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 128,57 A 47,47 0 1 1 176,134"/>
+    <path d="M 80,134 A 47,47 0 1 1 134,113"/>
+    <path d="M 128,112
+             C 160,112 185,130 185,160
+             C 185,194 168,214 128,214
+             C 88,214 71,194 71,160
+             C 71,130 96,112 128,112 Z"/>
+  </g>
+</svg>
