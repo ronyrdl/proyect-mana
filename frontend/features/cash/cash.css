@@ -9,8 +9,22 @@ button.cash-row:hover { color: var(--orange-text); }
     .sidebar nav a { font-size: .59rem; }
 }
 @media print {
-    .cash { display: block; --orange-text: black; --muted: #444; --border: #ccc; }
-    .cash .panel { display: block; background: white; padding: 0; border: 0; margin-bottom: 1rem; }
-    .cash .panel > * { margin-bottom: .6rem; }
+    @page cierre { margin: 0; }
+    .page-caja { page: cierre; padding: 13mm; color: #182738; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .cash { display: block; --orange-text: #ad4100; --muted: #49596b; --border: #d7dfe6; font-size: 11pt; }
+    .cash .panel { display: block; background: white; padding: 0; border: 0; margin-bottom: 7mm; }
+    .cash .panel > * { margin-bottom: 4mm; }
+    .cash .eyebrow { font-size: 14pt; letter-spacing: .055em; border-top: 4px solid #ff760e; padding-top: 4mm; }
+    .cash .muted { font-size: 10pt; line-height: 1.65; }
+    .cash-expected, .cash .panel > h2 { padding: 4mm; border-radius: 2mm; break-inside: avoid; }
+    .cash-expected { background: #fff1e4; color: #913700; font-weight: 650; }
+    .cash-total { font-size: 24pt; }
+    .cash-cols { grid-template-columns: 1fr 1fr; gap: 7mm; }
+    .cash-cols > div > .cash-sales { color: #036450; font-weight: 750; }
+    .cash .panel > h2 { background: #eaf2ff; color: #174585; font-size: 15pt; break-after: avoid; }
+    .cash-short, .cash-over, .cash-balanced { display: block; font-size: 13pt; }
+    .cash-short { color: #ac2436; }
+    .cash-over { color: #985000; }
+    .cash-balanced { color: #036450; }
     .cash-row, .cash-cols { break-inside: avoid; }
 }

@@ -98,7 +98,7 @@ El prefijo es `/api/v1`. Las rutas operativas heredadas también están disponib
 | GET | `/caja` | Turno abierto del restaurante o `actual: null` |
 | POST | `/caja/abrir` | Abre un turno con `base` |
 | POST | `/caja/:id/gastos` | Registra `concepto` y `valor` con cabecera `Idempotency-Key` |
-| POST | `/caja/:id/cerrar` | Recibe `pin`, `contado`, `observacion` y las cifras revisadas (`esperado`, `transferencia`, `gastos`, `pedidos`, `eliminados`) |
+| POST | `/caja/:id/cerrar` | Recibe `pin`, `contado`, `observacion` (opcional incluso con diferencia de caja) y las cifras revisadas (`esperado`, `transferencia`, `gastos`, `pedidos`, `eliminados`) |
 | GET | `/caja/historial`, `/caja/historial/:id` | Lista de cierres y detalle de un turno |
 | DELETE | `/pedidos/eliminar_por_numero` | Recibe `numero_pedido`, `pin`, `motivo` y `observacion` opcional |
 | DELETE | `/pedidos/eliminar_todos` | Borra todos los pedidos del restaurante, incluidas cuentas abiertas, con `pin` y `motivo` si no hay pedidos de cajas cerradas |

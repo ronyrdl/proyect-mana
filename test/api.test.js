@@ -476,8 +476,7 @@ test("caja por turno, gastos, arqueo y cobros posteriores al cierre", async t =>
     const close = fields => post("/caja/" + id + "/cerrar", { ...shift, contado: shift.esperado - 100, pin, ...fields });
     assert.equal((await close({ pin: "123456" })).status, 403);
     assert.equal((await close({ esperado: stale.esperado })).status, 409);
-    assert.equal((await close({})).status, 400);
-    assert.equal((await close({ observacion: "Falta un peso" })).status, 200);
+    assert.equal((await close({ observacion: undefined })).status, 200);
     assert.equal(await current(), null);
     assert.equal((await request("/api/v1/pedidos/eliminar_todos", { method: "DELETE", body: { pin } })).status, 409);
     assert.equal((await collect(pending)).status, 409);
@@ -491,6 +490,12 @@ test("caja por turno, gastos, arqueo y cobros posteriores al cierre", async t =>
     const history = (await request("/api/v1/caja/historial")).data;
     assert.equal(history[0].esperado, shift.esperado);
     assert.equal((await request("/api/v1/caja/historial/" + id)).data.movimientos.length, 1);
+    const next = await current();
+    const note = "Sobra un peso";
+    assert.equal((await post("/caja/" + next.id + "/cerrar", {
+        ...next, contado: next.esperado + 100, pin, observacion: note
+    })).status, 200);
+    assert.equal((await request("/api/v1/caja/historial/" + next.id)).data.observacion, note);
 });
 
 test("empleado cobra, elimina con PIN, registra gastos y cierra sin acceder al historial", async t => {

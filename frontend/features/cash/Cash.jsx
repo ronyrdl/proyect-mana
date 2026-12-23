@@ -22,7 +22,7 @@ function Summary({ shift: s }) {
             <p className="eyebrow">{admin.restaurante} · {s.cierre ? "Cierre" : "Turno abierto"} #{s.id}</p>
             <div className="muted">Apertura · {timestamp(s.apertura)} · {s.abre}
                 {s.cierre && <div>Cierre · {timestamp(s.cierre)} · {s.cierra}</div>}</div>
-            <div>Efectivo esperado<strong className="cash-total">{money(s.esperado)}</strong></div>
+            <div className="cash-expected">Efectivo esperado<strong className="cash-total">{money(s.esperado)}</strong></div>
             <div className="cash-cols">
                 <div>
                     <div>Base inicial <b>{money(s.base)}</b></div>
@@ -32,13 +32,15 @@ function Summary({ shift: s }) {
                 <div>
                     <div>Transferencias <b>{money(s.transferencia)}</b></div>
                     <div>Pedidos cobrados <b>{s.pedidos}</b></div>
-                    <div>Total vendido <b>{money(s.efectivo + s.transferencia)}</b></div>
+                    <div className="cash-sales">Total vendido <b>{money(s.efectivo + s.transferencia)}</b></div>
                 </div>
             </div>
             <p className="muted">Pedidos eliminados · {s.eliminados} · {money(s.valor_eliminado)} (informativo, fuera de ventas)</p>
             {s.cierre && <><h2>Conteo final · {money(s.contado)}</h2>
-                <strong>{difference(s.contado - s.esperado)}</strong>
-                {s.observacion && <p>{s.observacion}</p>}</>}
+                <strong className={s.contado < s.esperado ? "cash-short" : s.contado > s.esperado ? "cash-over" : "cash-balanced"}>
+                    {difference(s.contado - s.esperado)}
+                </strong>
+                {s.observacion && <p><b>Observación:</b> {s.observacion}</p>}</>}
             {s.pendientes > 0 && <a href="#pedidos" className="muted">Pendientes de cobro · {s.pendientes} →</a>}
         </section>
         {s.movimientos.length > 0 && <section className="panel stack"><h2>Gastos del turno</h2>
@@ -67,8 +69,8 @@ function Movement({ shift, closing, cancel, save }) {
                 {shift.pendientes > 0 && <p className="muted">Quedan {shift.pendientes} pedidos sin cobrar. Se sumarán al turno en que se paguen.</p>}
                 <Amount name="contado" label="Efectivo contado" onChange={setCount}/>
                 {!blind && count !== "" && <strong aria-live="polite">{difference(delta)}</strong>}
-                <label className="field">Observación {!blind && delta !== 0 && count !== "" ? "(obligatoria)" : ""}
-                    <textarea name="observacion" maxLength={300} required={!blind && delta !== 0}/></label>
+                <label className="field">Observación (opcional)
+                    <textarea name="observacion" maxLength={300}/></label>
                 <label className="field">PIN del restaurante<input type="password" name="pin" inputMode="numeric"
                     pattern="[0-9]{6,12}" autoComplete="off" required/></label>
                 <p className="muted">Al cerrar, los pedidos cobrados quedarán protegidos contra eliminación.</p>

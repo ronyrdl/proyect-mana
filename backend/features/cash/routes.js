@@ -73,8 +73,6 @@ function registerCash(router, db, em, protect, secret) {
             const blind = req.admin.rol === "empleado";
             if (blind ? req.body.revision !== revision(shift) : ["esperado","transferencia","pedidos","gastos","eliminados"].some(k => req.body[k] !== shift[k]))
                 throw new HttpError(409, "La caja cambió. Revisa el resumen antes de cerrar.");
-            if (!blind && contado !== shift.esperado && !observacion)
-                throw new HttpError(400, "Explica el faltante o sobrante.");
             db.prepare(`UPDATE cajas SET cierre=CURRENT_TIMESTAMP,cierra=?,contado=?,esperado=?,
                 efectivo=?,transferencia=?,gastos=?,pedidos=?,observacion=? WHERE id=? AND restaurante_id=? AND cierre IS NULL`)
                 .run(req.admin.usuario, contado, shift.esperado, shift.efectivo, shift.transferencia,
