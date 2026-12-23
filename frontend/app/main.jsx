@@ -20,9 +20,10 @@ import "./styles.css";
 
 const links = [
     ["inicio", "Inicio", "home"], ["menu", "Menú", "menu"], ["pedidos", "Pedidos", "bag"],
-    ["caja", "Caja", "cash"], ["ventas", "Ventas", "sales"], ["categorias", "Productos", "grid"]
+    ["caja", "Caja", "cash"], ["ventas", "Ventas", "sales"], ["categorias", "Productos", "grid"],
+    ["personalizar", "Personalizar", "palette"]
 ];
-const routes = new Set([...links.map(([id]) => id), "nuevo", "editar-menu", "carrito", "comprobante", "estadisticas", "auditoria", "personalizar", "promociones"]);
+const routes = new Set([...links.map(([id]) => id), "nuevo", "editar-menu", "carrito", "comprobante", "estadisticas", "auditoria", "promociones"]);
 const tokenKey = "mana-token";
 
 function useRoute() {
@@ -69,8 +70,6 @@ function Layout({ admin, brand, route, param, cart, logout }) {
         <div className="workspace">
             <header className="topbar">
                 <a className="mobile-brand" href={employee ? "#menu" : "#inicio"} aria-label={brand.nombre + ", inicio"}>{identity}</a>
-                {!employee && <a className="btn small personalize-link" href="#personalizar" aria-label="Personalizar restaurante">
-                    <Icon name="palette"/><span>Personalizar</span></a>}
                 <a className="cart-button" href="#carrito" aria-label={`Carrito, ${count} ${count === 1 ? "unidad" : "unidades"}`}>
                     <span className="cart-icon"><Icon name="cart"/><motion.span key={count} initial={{ scale: .7 }} animate={{ scale: 1 }}>{count}</motion.span></span>
                     <span><small>Carrito</small><strong>{money(cartTotal(cart))}</strong></span><Icon name="chevron"/>

@@ -13,7 +13,6 @@
 .powered { margin-top:auto; }
 .powered .brand { transform:scale(.78); transform-origin:left; }
 .powered + .logout { margin-top:0; }
-.personalize-link { margin-right:auto; }
 .receipt { overflow-wrap:anywhere; width:min(100%,var(--paper)); margin-inline:auto; }
 .roll-58 { --paper:58mm; }
 .roll-80 { --paper:80mm; }
@@ -41,12 +40,11 @@
     .brand-preview { position:static; }
 }
 @media(max-width:760px) {
-    .powered,.personalize-link span { display:none; }
+    .powered { display:none; }
     .mobile-brand { min-width:0; }
     .restaurant-brand strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
     .restaurant-brand { min-width:0; }
     .restaurant-brand img { width:30px; height:30px; }
-    .personalize-link { padding:.5rem; }
 }
 @media print {
     .page-comprobante .receipt { width:min(100%,var(--paper)); padding-inline:2mm; }
