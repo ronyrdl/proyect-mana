@@ -1,11 +1,12 @@
+import { useResource } from "../../shared/hooks/useResource.js";
 import { useState } from "react";
-import { useApp, useResource } from "../../shared/state.jsx";
+import { useApp } from "../../shared/state.jsx";
 import { Heading, Icon, Modal, Resource } from "../../shared/ui.jsx";
 import { Form, Password } from "../../shared/Form.jsx";
 
 export function Restaurants() {
-    const resource = useResource("/super/restaurantes");
-    const { api, notify } = useApp();
+    const { services, notify } = useApp();
+    const resource = useResource(services.restaurants.list);
     const [dialog, setDialog] = useState(null);
     const { local, user, toggle, changeRole } = dialog || {};
     return <>
@@ -31,9 +32,12 @@ export function Restaurants() {
         {dialog && <Modal title={toggle ? (local.activo ? "Deshabilitar restaurante" : "Habilitar restaurante") :
             changeRole ? "Cambiar perfil" : user ? "Restablecer contraseña" : local ? "Agregar usuario" : "Registrar restaurante"} onClose={() => setDialog(null)}>
             <Form label={toggle || changeRole ? "Confirmar" : user ? "Asignar contraseña temporal" : "Registrar"} submit={async fields => {
-                const path = toggle ? `/super/restaurantes/${local.id}/estado` : user ? `/super/administradores/${user.id}/${changeRole ? "perfil" : "clave"}` : "/super/administradores";
                 const body = toggle ? { activo: local.activo ? 0 : 1 } : { ...fields, restaurante_id: local?.id };
-                const result = await api(path, { method: toggle || user ? "PUT" : "POST", body });
+                const restaurants = services.restaurants;
+                const result = await (toggle ? restaurants.setActive(local.id, body)
+                    : changeRole ? restaurants.changeRole(user.id, body)
+                    : user ? restaurants.resetPassword(user.id, body)
+                    : restaurants.register(body));
                 setDialog(null);
                 notify(result.mensaje);
                 await resource.reload();

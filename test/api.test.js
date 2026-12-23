@@ -722,3 +722,36 @@ test("efectivo y vuelto de mesa y domicilio se calculan sobre la venta con enví
     assert.equal((await pay(exact, 110000)).data.vuelto, 0);
     assert.equal((await post("/pedidos", { ...delivery, metodo_transferencia: 1, pago_confirmado: true })).data.vuelto, null);
 });
+
+test("los servicios del frontend conservan la sesión y las claves de reintento con Express", async t => {
+    const { request, setToken } = await setup(t);
+    const { createHttpClient } = await import("../frontend/shared/api/httpClient.mjs");
+    const { createServices } = await import("../frontend/app/services.mjs");
+    let token;
+    let expired = 0;
+    const services = createServices(createHttpClient(() => token, () => expired++));
+    t.mock.method(globalThis, "fetch", async (url, { method, headers, body }) => {
+        setToken(headers.Authorization?.slice(7));
+        const result = await request(url, { method, body: body && JSON.parse(body), key: headers["Idempotency-Key"] });
+        return Response.json(result.data, { status: result.status });
+    });
+    const login = await services.auth.login({ usuario: "ronaldo", contraseña: "mana123" });
+    token = login.token;
+    await services.catalog.setup(undefined, "048239");
+    assert.equal((await services.auth.verify()).admin.id, login.admin.id);
+    await services.cash.open(100000);
+    const { actual } = await services.cash.current();
+    const expense = { concepto: "Transporte", valor: 10000 };
+    await services.cash.expense(actual.id, expense, "gasto-integracion");
+    await services.cash.expense(actual.id, expense, "gasto-integracion");
+    assert.equal((await services.cash.current()).actual.gastos, expense.valor);
+    const [product] = await services.catalog.available();
+    const order = { tipo: "mesa", mesa: 12, items: [{ producto_id: product.id, cantidad: 1 }] };
+    const first = await services.orders.create(order, "pedido-integracion");
+    const retry = await services.orders.create(order, "pedido-integracion");
+    assert.ok(first.numero_pedido);
+    assert.equal(first.numero_pedido, retry.numero_pedido);
+    token = "expired";
+    await assert.rejects(services.orders.summary(), { status: 401 });
+    assert.equal(expired, 1);
+});

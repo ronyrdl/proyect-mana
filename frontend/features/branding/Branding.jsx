@@ -1,5 +1,6 @@
+import { useResource } from "../../shared/hooks/useResource.js";
 import { useState } from "react";
-import { AppContext, useApp, useResource } from "../../shared/state.jsx";
+import { AppContext, useApp } from "../../shared/state.jsx";
 import { Heading, Resource } from "../../shared/ui.jsx";
 import { Ticket } from "../orders/Receipt.jsx";
 
@@ -10,8 +11,8 @@ const sample = {
 };
 
 export function BrandedApp({ children }) {
-    const resource = useResource("/personalizacion");
     const app = useApp();
+    const resource = useResource(app.services.branding.get);
     const [saved, setSaved] = useState(null);
     return <Resource {...resource}>{initial => {
         const brand = saved || initial;
@@ -44,7 +45,7 @@ async function resizeLogo(file) {
 }
 
 export function Branding() {
-    const { api, brand, setBrand, notify } = useApp();
+    const { services, brand, setBrand, notify } = useApp();
     const [draft, setDraft] = useState(brand);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -65,7 +66,7 @@ export function Branding() {
             <form className="stack" onSubmit={e => {
                 e.preventDefault();
                 if (!busy) run(async () => {
-                    const saved = await api("/personalizacion", { method: "PUT", body: draft });
+                    const saved = await services.branding.save(draft);
                     setBrand(saved);
                     setDraft(saved);
                     notify("Personalización guardada.");

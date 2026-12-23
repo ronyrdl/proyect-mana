@@ -1,7 +1,9 @@
+import { useCash, useCashDetail } from "./hooks/useCash.js";
+import { useResource } from "../../shared/hooks/useResource.js";
 import { formatCOP } from "../../shared/cop.mjs";
 import { MoneyInput } from "../../shared/MoneyInput.jsx";
 import { useState } from "react";
-import { useApp, useResource } from "../../shared/state.jsx";
+import { useApp } from "../../shared/state.jsx";
 import { Heading, Modal, Resource, timestamp } from "../../shared/ui.jsx";
 import { Form } from "../../shared/Form.jsx";
 
@@ -52,6 +54,7 @@ function Summary({ shift: s }) {
 }
 
 function Movement({ shift, closing, cancel, save }) {
+    const { services } = useApp();
     const blind = Boolean(shift.revision);
     const [count, setCount] = useState("");
     const [key] = useState(() => crypto.getRandomValues(new Uint32Array(4)).join("-"));
@@ -60,9 +63,9 @@ function Movement({ shift, closing, cancel, save }) {
     const { esperado, transferencia, gastos, pedidos, eliminados } = shift;
     return <Modal title={title} onClose={cancel}>
         <Form label={title} submit={f => closing
-            ? save("/caja/" + shift.id + "/cerrar", { esperado, transferencia, gastos, pedidos, eliminados, revision: shift.revision,
+            ? save(services.cash.close, shift.id, { esperado, transferencia, gastos, pedidos, eliminados, revision: shift.revision,
                 contado: cents(f.contado), pin: f.pin, observacion: f.observacion })
-            : save("/caja/" + shift.id + "/gastos", { concepto: f.concepto, valor: cents(f.valor) }, key)}>
+            : save(services.cash.expense, shift.id, { concepto: f.concepto, valor: cents(f.valor) }, key)}>
             {closing ? <>
                 {!blind && <><p>Pedidos eliminados · {eliminados} · {money(shift.valor_eliminado)}</p>
                 <p>Efectivo esperado · <b>{money(esperado)}</b></p></>}
@@ -84,7 +87,7 @@ function Movement({ shift, closing, cancel, save }) {
 }
 
 function Detail({ id, back }) {
-    const detail = useResource("/caja/historial/" + id);
+    const detail = useCashDetail(id);
     return <><Heading title="Detalle del cierre"><div className="actions">
         <button className="btn" onClick={back}>Volver a caja</button>
         <button className="btn primary" disabled={!detail.data} onClick={() => window.print()}>Imprimir / PDF</button>
@@ -92,15 +95,15 @@ function Detail({ id, back }) {
 }
 
 export function Cash() {
-    const { api, notify } = useApp();
+    const { services, notify } = useApp();
     const manager = useApp().admin.rol === "admin";
-    const live = useResource("/caja", 10000);
-    const history = useResource(manager ? "/caja/historial" : null);
+    const live = useCash();
+    const history = useResource(manager ? services.cash.history : null);
     const [detail, setDetail] = useState(null);
     const [modal, setModal] = useState(null);
     const cancel = () => setModal(null);
-    async function save(path, body, key) {
-        const result = await api(path, { method: "POST", body, key }).catch(error => {
+    async function save(operation, ...args) {
+        const result = await operation(...args).catch(error => {
             if (error.status === 409) {
                 cancel();
                 notify(error.message);
@@ -114,7 +117,7 @@ export function Cash() {
         cancel();
         notify(result.mensaje);
         await Promise.all([live.reload(), history.reload()]);
-        if (manager && path.endsWith("/cerrar")) setDetail(result.id);
+        if (manager && operation === services.cash.close) setDetail(result.id);
     }
     if (detail) return <Detail id={detail} back={() => setDetail(null)}/>;
     const shift = live.data?.actual;
@@ -131,7 +134,7 @@ export function Cash() {
                     <a className="btn primary" href="#menu">Registrar pedido</a></section>) :
                 <section className="panel stack">
                     <h2>Abrir caja</h2><p className="muted">Cuenta el efectivo disponible para dar cambio. Esta base se excluye de las ventas.</p>
-                    <Form label="Abrir caja" submit={f => save("/caja/abrir", { base: cents(f.base) })}>
+                    <Form label="Abrir caja" submit={f => save(services.cash.open, cents(f.base))}>
                         <Amount name="base" label="Base inicial"/>
                     </Form>
                 </section>}

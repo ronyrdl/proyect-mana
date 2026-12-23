@@ -1,6 +1,7 @@
+import { useResource } from "../../shared/hooks/useResource.js";
 import { MoneyInput } from "../../shared/MoneyInput.jsx";
 import { useState } from "react";
-import { useApp, useResource } from "../../shared/state.jsx";
+import { useApp } from "../../shared/state.jsx";
 import { Form } from "../../shared/Form.jsx";
 import { ProductCategory, Heading, Modal, Resource, money, timeZone } from "../../shared/ui.jsx";
 
@@ -8,7 +9,7 @@ const week = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone }).format(new Date());
 
 function Builder({ products, saved }) {
-    const { api } = useApp();
+    const { services } = useApp();
     const [weekly, setWeekly] = useState(false);
     const [items, setItems] = useState([]);
     const [price, setPrice] = useState("");
@@ -18,10 +19,10 @@ function Builder({ products, saved }) {
     return <Form label="Guardar promoción" submit={async f => {
         if (!items.length) throw new Error("Agrega al menos un producto.");
         if (weekly && !days.length) throw new Error("Marca los días de la promoción.");
-        const result = await api("/promociones", { method: "POST", body: {
+        const result = await services.promotions.create({
             nombre: f.nombre, precio: Number(price), ...(weekly ? { dias: days } : { fecha: f.fecha }),
             items: items.map(i => ({ producto_id: i.id, cantidad: Number(i.cantidad) }))
-        }});
+        });
         await saved(result.mensaje);
     }}>
         <label className="field">Nombre de la promoción<input name="nombre" required maxLength={100} placeholder="Combo de perros rancheros"/></label>
@@ -54,9 +55,9 @@ function Builder({ products, saved }) {
 }
 
 export function Promotions() {
-    const { api, notify } = useApp();
-    const menu = useResource("/menu");
-    const deals = useResource("/promociones", 30000);
+    const { services, notify } = useApp();
+    const menu = useResource(services.catalog.menu);
+    const deals = useResource(services.promotions.list, 30000);
     const [version, reset] = useState(0);
     const [remove, setRemove] = useState(null);
     async function saved(message) {
@@ -83,7 +84,7 @@ export function Promotions() {
         </div>
         {remove && <Modal title="Retirar promoción" onClose={() => setRemove(null)}>
             <Form label="Retirar del menú" submit={async () => {
-                const result = await api("/promociones/" + remove.id, { method: "DELETE" });
+                const result = await services.promotions.remove(remove.id);
                 setRemove(null);
                 notify(result.mensaje);
                 await deals.reload();

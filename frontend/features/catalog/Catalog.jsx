@@ -1,12 +1,13 @@
+import { useResource } from "../../shared/hooks/useResource.js";
 import { useState } from "react";
 import { motion } from "motion/react";
-import { useApp, useResource } from "../../shared/state.jsx";
+import { useApp } from "../../shared/state.jsx";
 import { ProductCategory, Empty, Heading, Icon, money, normalize, Resource, Search } from "../../shared/ui.jsx";
 
 export function Catalog({ category }) {
-    const products = useResource("/menu?venta=1", 30000);
+    const { services, admin, changeQuantity, notify, submitting } = useApp();
+    const products = useResource(services.catalog.available, 30000);
     const [query, setQuery] = useState("");
-    const { admin, changeQuantity, notify, submitting } = useApp();
     return <>
         <Heading label="Toma de pedidos" title="¿Qué van a pedir?">{admin.rol === "admin" && <div className="actions">
             <a className="btn" href="#promociones">Promociones</a>

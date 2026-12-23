@@ -1,7 +1,8 @@
+import { useResource } from "../../shared/hooks/useResource.js";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { OrderAction, RecentOrders } from "../orders/Orders.jsx";
-import { useApp, useResource } from "../../shared/state.jsx";
+import { useApp } from "../../shared/state.jsx";
 import { destination, Heading, Icon, money, Resource, sqlDate, timeZone, units } from "../../shared/ui.jsx";
 
 const days = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
@@ -76,8 +77,8 @@ function Tile({ label, value, detail }) {
 }
 
 export function Home() {
-    const { admin } = useApp();
-    const resource = useResource("/pedidos/resumen");
+    const { services, admin } = useApp();
+    const resource = useResource(services.orders.summary);
     const hour = Number(hours.format(new Date()));
     const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
     return <>
@@ -142,7 +143,8 @@ function SalesReport({ orders, title }) {
 }
 
 export function Sales({ statistics = false }) {
-    const resource = useResource("/pedidos/resumen");
+    const { services } = useApp();
+    const resource = useResource(services.orders.summary);
     const [period, setPeriod] = useState("today");
     const [method, setMethod] = useState("");
     const [action, setAction] = useState(false);

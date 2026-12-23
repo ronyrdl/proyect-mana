@@ -1,13 +1,14 @@
+import { useResource } from "../../shared/hooks/useResource.js";
 import { MoneyInput } from "../../shared/MoneyInput.jsx";
 import { useState } from "react";
-import { useApp, useResource } from "../../shared/state.jsx";
+import { useApp } from "../../shared/state.jsx";
 import { ProductCategory, Heading, Icon, Modal, money, Resource } from "../../shared/ui.jsx";
 import { Form } from "../../shared/Form.jsx";
 
 export function MenuEditor() {
-    const { api, notify, syncCart } = useApp();
-    const categories = useResource("/categorias");
-    const products = useResource("/menu");
+    const { services, notify, syncCart } = useApp();
+    const categories = useResource(services.catalog.categories);
+    const products = useResource(services.catalog.menu);
     const [selected, select] = useState(null);
     const [dialog, setDialog] = useState(null);
     const category = categories.data?.find(c => c.id === selected) || categories.data?.[0];
@@ -17,10 +18,10 @@ export function MenuEditor() {
         (current ? "Editar producto" : "Nuevo producto");
 
     async function save(fields) {
-        const path = (categoryForm ? "/categorias" : "/productos") + (current ? "/" + current.id : "");
         const body = categoryForm ? fields : { ...fields, descripcion: fields.descripcion.trim(),
             precio: Number(fields.precio), categoria_id: category.id };
-        const result = await api(path, { method: current ? "PUT" : "POST", body });
+        const saveItem = categoryForm ? services.catalog.saveCategory : services.catalog.saveProduct;
+        const result = await saveItem(current?.id, body);
         setDialog(null);
         if (categoryForm) {
             select(result.id);

@@ -1,11 +1,13 @@
+import { createServices } from "./services.mjs";
+import { createHttpClient } from "../shared/api/httpClient.mjs";
 import { Promotions } from "../features/promotions/Promotions.jsx";
 import { BrandedApp, Branding, palette } from "../features/branding/Branding.jsx";
 import { Audit } from "../features/audit/Audit.jsx";
 import { Cash } from "../features/cash/Cash.jsx";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { AppContext, navigate, readCart, request } from "../shared/state.jsx";
+import { AppContext, navigate, readCart } from "../shared/state.jsx";
 import { Brand, cartTotal, Icon, money, units } from "../shared/ui.jsx";
 import { Login } from "../features/auth/Login.jsx";
 import { Access } from "../features/auth/Access.jsx";
@@ -108,25 +110,20 @@ function App() {
         navigate("inicio");
         document.title = "Moke · Sistema de pedidos";
     }, []);
-    const api = useCallback(async (route, options) => {
-        const currentToken = token.current;
-        try {
-            return await request(route, currentToken, options);
-        } catch (error) {
-            if (error.status === 401 && token.current && token.current === currentToken) {
-                logout();
-                notify("La sesión terminó. Ingresa de nuevo.");
-            }
-            throw error;
-        }
+    const services = useMemo(() => {
+        const http = createHttpClient(() => token.current, () => {
+            logout();
+            notify("La sesión terminó. Ingresa de nuevo.");
+        });
+        return createServices(http);
     }, [logout, notify]);
 
     useEffect(() => {
-        if (token.current) api("/verificar").then(result => { setCart(readCart(result.admin.id)); setAdmin(result.admin); }).catch(error => {
+        if (token.current) services.auth.verify().then(result => { setCart(readCart(result.admin.id)); setAdmin(result.admin); }).catch(error => {
             if (error.status !== 401) notify(error.message);
         }).finally(() => setChecking(false));
         return () => clearTimeout(timer.current);
-    }, [api, notify]);
+    }, [services, notify]);
     useEffect(() => {
         if (admin) sessionStorage.setItem("moke-cart", JSON.stringify({ id: admin.id, productos: cart }));
     }, [cart, admin]);
@@ -157,12 +154,12 @@ function App() {
     }
 
     return <MotionConfig reducedMotion="user" transition={{ duration: .2 }}>
-        <AppContext.Provider value={{ admin, setAdmin, api, cart, syncCart, changeQuantity, clearCart: () => setCart([]), draft, setDraft, submitting, setSubmitting, notify }}>
+        <AppContext.Provider value={{ admin, setAdmin, services, cart, syncCart, changeQuantity, clearCart: () => setCart([]), draft, setDraft, submitting, setSubmitting, notify }}>
             {checking ? <p className="session-loading" role="status">Verificando sesión…</p> : admin ?
                 (admin.temporal || admin.rol === "superadmin" || !admin.configurado || !admin.pin_configurado ?
                     <Access logout={logout} accept={accept}/> : <BrandedApp key={admin.id}>{(account, brand) =>
                         <Layout admin={account} {...{ brand, route, param, cart, logout }}/>}</BrandedApp>) : <Login onLogin={async credentials => {
-                    const result = await request("/login", null, { method: "POST", body: credentials });
+                    const result = await services.auth.login(credentials);
                     setCart(readCart(result.admin.id));
                     accept(result);
                 }}/>}

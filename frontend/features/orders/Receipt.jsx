@@ -1,4 +1,5 @@
-import { useApp, useResource } from "../../shared/state.jsx";
+import { useResource } from "../../shared/hooks/useResource.js";
+import { useApp } from "../../shared/state.jsx";
 import { Brand, destination, Empty, Heading, Icon, money, Resource, timestamp } from "../../shared/ui.jsx";
 import { CashDetail } from "./CashTender.jsx";
 import { ProductLines } from "./Orders.jsx";
@@ -10,8 +11,8 @@ function receiptState(order) {
 }
 
 export function Receipt({ number }) {
-    const resource = useResource("/pedidos/resumen");
-    const { notify, brand } = useApp();
+    const { services, notify, brand } = useApp();
+    const resource = useResource(services.orders.summary);
     return <>
         <Heading label="Comprobante" title={`Pedido #${number}`}><a className="btn" href={`#pedidos/${number}`}>Volver a pedidos</a></Heading>
         <Resource {...resource}>{records => {

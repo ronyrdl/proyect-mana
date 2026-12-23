@@ -1,5 +1,6 @@
+import { useResource } from "../../shared/hooks/useResource.js";
 import { useState } from "react";
-import { useApp, useResource } from "../../shared/state.jsx";
+import { useApp } from "../../shared/state.jsx";
 import { Heading, Resource, money, timestamp, timeZone, sqlDate, stateLabel } from "../../shared/ui.jsx";
 import { ProductLines } from "../orders/Orders.jsx";
 
@@ -49,7 +50,8 @@ function Report({ rows }) {
 }
 
 export function Audit() {
-    const audit = useResource("/auditoria");
+    const { services } = useApp();
+    const audit = useResource(services.audit.list);
     return <>
         <Heading title="Auditoría" label="Control de pedidos"><a className="btn" href="#pedidos">Volver a pedidos</a></Heading>
         <Resource {...audit}>{rows => <Report rows={rows}/>}</Resource>

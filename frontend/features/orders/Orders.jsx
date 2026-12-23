@@ -1,11 +1,13 @@
+import { useCash } from "../cash/hooks/useCash.js";
+import { useResource } from "../../shared/hooks/useResource.js";
 import { CashDetail, CashTender, changeDue } from "./CashTender.jsx";
 import { useState } from "react";
 import { motion } from "motion/react";
-import { navigate, useApp, useResource } from "../../shared/state.jsx";
+import { navigate, useApp } from "../../shared/state.jsx";
 import { ProductCategory, Badge, destination, Empty, Heading, Icon, Modal, money, normalize, PaymentOptions, Resource, Search, subDestination, timestamp } from "../../shared/ui.jsx";
 
 export function OrderAction({ action, order, onClose, onDone }) {
-    const { api, notify, admin } = useApp();
+    const { services, notify, admin } = useApp();
     const [method, setMethod] = useState(order?.metodo_pago === "Transferencia" ? "1" : order?.metodo_pago === "Efectivo" ? "0" : "");
     const [pending, setPending] = useState(false);
     const [error, setError] = useState("");
@@ -23,12 +25,12 @@ export function OrderAction({ action, order, onClose, onDone }) {
             const fields = new FormData(event.currentTarget);
             setPending(true);
             setError("");
-            const path = paying ? `/pedidos/${order.numero_pedido}/cobrar` : "/pedidos/" + (order ? "eliminar_por_numero" : "eliminar_todos");
             const body = paying ? { metodo_transferencia: Number(method), total_esperado: order.total, ...(cash ? { cambio: Number(tender) } : {}) }
                 : { numero_pedido: order?.numero_pedido, pin: fields.get("pin"),
                     motivo: fields.get("motivo"), observacion: fields.get("observacion") };
             try {
-                const result = await api(path, { method: paying ? "POST" : "DELETE", body });
+                const result = await (paying ? services.orders.collect(order.numero_pedido, body)
+                    : order ? services.orders.remove(body) : services.orders.removeAll(body));
                 notify(result.vuelto != null ? result.mensaje + " Vuelto · " + money(result.vuelto) : result.mensaje);
                 onClose();
                 onDone();
@@ -80,14 +82,14 @@ export function RecentOrders({ orders }) {
 }
 
 export function Orders({ selected }) {
-    const resource = useResource("/pedidos/resumen", 5000);
-    const cash = useResource("/caja", 10000);
+    const { services, setDraft, admin } = useApp();
+    const resource = useResource(services.orders.summary, 5000);
+    const cash = useCash();
     const closed = cash.data?.actual === null;
     const [query, setQuery] = useState("");
     const [payment, setPayment] = useState("");
     const [open, setOpen] = useState(Number(selected) || null);
     const [action, setAction] = useState(null);
-    const { setDraft, admin } = useApp();
     const manager = admin.rol === "admin";
     return <>
         <Heading label="Control operativo" title="Pedidos"><div className="actions">{manager && <a className="btn" href="#auditoria">Auditoría</a>}<a className="btn primary" href="#nuevo"><Icon name="plus"/> Nuevo pedido</a></div></Heading>

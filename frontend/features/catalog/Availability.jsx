@@ -1,10 +1,11 @@
+import { useResource } from "../../shared/hooks/useResource.js";
 import { useState } from "react";
-import { useApp, useResource } from "../../shared/state.jsx";
+import { useApp } from "../../shared/state.jsx";
 import { ProductCategory, Heading, money, Resource } from "../../shared/ui.jsx";
 
 export function Availability() {
-    const resource = useResource("/menu");
-    const { api, notify } = useApp();
+    const { services, notify } = useApp();
+    const resource = useResource(services.catalog.menu);
     const [selected, select] = useState("");
     const [busy, setBusy] = useState(false);
     return <><Heading label="Disponibilidad del menú" title="Deshabilitar producto"/>
@@ -19,7 +20,7 @@ export function Availability() {
                 <button className={p.activa ? "btn small danger" : "btn small primary"} disabled={busy} onClick={async () => {
                     setBusy(true);
                     try {
-                        const result = await api("/productos/" + p.id + "/estado", { method: "PUT", body: { activo: p.activa ? 0 : 1 } });
+                        const result = await services.catalog.setActive(p.id, p.activa ? 0 : 1);
                         await resource.reload();
                         notify(result.mensaje);
                     } catch (err) { notify(err.message); }

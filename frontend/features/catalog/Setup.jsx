@@ -20,13 +20,11 @@ function PinFields() {
 }
 
 export function Setup() {
-    const { api, admin, setAdmin } = useApp();
+    const { services, admin, setAdmin } = useApp();
     const [groups, setGroups] = useState(() => [category()]);
     async function finish(fields, categorias) {
         if (fields.pin !== fields.confirmarPin) throw new Error("Los PIN no coinciden.");
-        await api(categorias ? "/menu/inicial" : "/restaurante/pin", {
-            method: "POST", body: { categorias, pin: fields.pin }
-        });
+        await services.catalog.setup(categorias, fields.pin);
         setAdmin({ ...admin, configurado: 1, pin_configurado: 1 });
     }
     if (admin.configurado) return <section className="change-key">

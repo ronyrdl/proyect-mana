@@ -32,6 +32,10 @@ Los directorios `backend/features` y `frontend/features` utilizan los mismos mó
 
 El punto de entrada de React es `frontend/app/main.jsx`. Los estilos se importan en orden desde `frontend/app/styles.css`. Los componentes y utilidades comunes están en `frontend/shared`.
 
+El cliente HTTP de `frontend/shared/api/httpClient.mjs` gestiona el prefijo `/api/v1`, el token de sesión, los errores y las claves de idempotencia. Cada módulo define sus operaciones en `frontend/features/<módulo>/services/`. Registra los servicios nuevos en `frontend/app/services.mjs` para acceder a ellos desde React mediante `useApp().services`.
+
+Para leer datos, pasa una función estable a `useResource`, por ejemplo `useResource(services.orders.summary, 5000)`. El segundo argumento indica el intervalo de actualización en milisegundos. Las consultas reciben una señal de cancelación. Para consultas con parámetros utiliza un hook como `useCashDetail`. Al reintentar un pedido o gasto, conserva la clave de la operación original.
+
 Express monta las rutas en `backend/app.js`. Cada petición usa su propio contexto MikroORM. El restaurante se obtiene de la sesión validada. Cada consulta de negocio debe incluir ese ámbito, directamente o por medio de su categoría o pedido. El contexto por sí solo no filtra restaurantes.
 
 `backend/infrastructure/database` inicializa MikroORM y ejecuta las migraciones existentes sobre SQLite. Las entidades de usuarios, restaurantes, productos y categorías cubren las consultas del ORM. Los repositorios de pedidos y reportes usan SQL preparado en la misma conexión. Las transacciones nativas deben ser síncronas. No uses generación automática del esquema con estas entidades parciales.

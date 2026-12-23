@@ -1,25 +1,27 @@
+import { useCash } from "../cash/hooks/useCash.js";
+import { useResource } from "../../shared/hooks/useResource.js";
 import { CashDetail, CashTender, changeDue } from "./CashTender.jsx";
 import { MoneyInput } from "../../shared/MoneyInput.jsx";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { navigate, pendingOrderKey, useApp, useResource } from "../../shared/state.jsx";
+import { navigate, pendingOrderKey, useApp } from "../../shared/state.jsx";
 import { ProductCategory, cartTotal, Heading, Icon, Modal, money, PaymentOptions } from "../../shared/ui.jsx";
 
 const emptyDraft = { tipo: "mesa", mesa: "", cliente: "", telefono: "", direccion: "", referencia: "", costo_domicilio: "", descripcion: "" };
 
 export function Checkout() {
-    const { cart, syncCart, changeQuantity, draft, setDraft, submitting, setSubmitting, clearCart, api, notify } = useApp();
+    const { cart, syncCart, changeQuantity, draft, setDraft, submitting, setSubmitting, clearCart, services, notify } = useApp();
     const [step, setStep] = useState("details");
     const [method, setMethod] = useState("0");
     const [confirmed, setConfirmed] = useState(false);
     const [cashTender, setCashTender] = useState("");
     const [error, setError] = useState("");
     const [result, setResult] = useState(null);
-    const cash = useResource("/caja", 10000);
+    const cash = useCash();
     const closed = cash.data?.actual === null;
-    const menu = useResource("/menu?venta=1");
+    const menu = useResource(services.catalog.available);
     useEffect(() => { if (menu.data) syncCart(menu.data); }, [menu.data, syncCart]);
-    const orders = useResource("/pedidos/resumen");
+    const orders = useResource(services.orders.summary);
     const unavailable = menu.data && cart.some(item => !menu.data.some(p => p.id === item.id && p.activa));
     const details = { ...emptyDraft, ...draft };
     const table = details.tipo === "mesa";
@@ -51,7 +53,7 @@ export function Checkout() {
         });
         setSubmitting(true);
         try {
-            const order = await api("/pedidos", { method: "POST", body, key: pendingOrderKey(body) });
+            const order = await services.orders.create(body, pendingOrderKey(body));
             sessionStorage.removeItem("mana-pending-order");
             clearCart();
             setDraft(emptyDraft);
