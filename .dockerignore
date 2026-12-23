@@ -12,3 +12,6 @@ public/**
 public/img/**
 !public/img/moke.svg
 !public/img/foto-prototipo.png
+
+!public/landing/
+!public/landing/**
