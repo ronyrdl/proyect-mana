@@ -1,17 +1,17 @@
+import { formatCOP } from "../../shared/cop.mjs";
+import { MoneyInput } from "../../shared/MoneyInput.jsx";
 import { useState } from "react";
 import { useApp, useResource } from "../../shared/state.jsx";
 import { Heading, Modal, Resource, timestamp } from "../../shared/ui.jsx";
 import { Form } from "../../shared/Form.jsx";
 
-const currency = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const money = cents => currency.format(cents / 100);
+const money = cents => formatCOP(cents / 100);
 const cents = value => Math.round(Number(value) * 100);
 const difference = n => n === 0 ? "Caja cuadrada" : (n < 0 ? "Faltante " : "Sobrante ") + money(Math.abs(n));
 
 function Amount({ label, name, min = 0, onChange }) {
     return <label className="field">{label} (COP)
-        <input type="number" inputMode="decimal" name={name} min={min} step="0.01" max="9999999999.99"
-            placeholder="0" required onChange={onChange}/>
+        <MoneyInput name={name} min={min} max={9999999999.99} required onValue={onChange}/>
     </label>;
 }
 
@@ -65,7 +65,7 @@ function Movement({ shift, closing, cancel, save }) {
                 {!blind && <><p>Pedidos eliminados · {eliminados} · {money(shift.valor_eliminado)}</p>
                 <p>Efectivo esperado · <b>{money(esperado)}</b></p></>}
                 {shift.pendientes > 0 && <p className="muted">Quedan {shift.pendientes} pedidos sin cobrar. Se sumarán al turno en que se paguen.</p>}
-                <Amount name="contado" label="Efectivo contado" onChange={e => setCount(e.target.value)}/>
+                <Amount name="contado" label="Efectivo contado" onChange={setCount}/>
                 {!blind && count !== "" && <strong aria-live="polite">{difference(delta)}</strong>}
                 <label className="field">Observación {!blind && delta !== 0 && count !== "" ? "(obligatoria)" : ""}
                     <textarea name="observacion" maxLength={300} required={!blind && delta !== 0}/></label>

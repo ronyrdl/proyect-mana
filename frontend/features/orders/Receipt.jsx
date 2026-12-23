@@ -1,5 +1,6 @@
 import { useApp, useResource } from "../../shared/state.jsx";
 import { Brand, destination, Empty, Heading, Icon, money, Resource, timestamp } from "../../shared/ui.jsx";
+import { CashDetail } from "./CashTender.jsx";
 import { ProductLines } from "./Orders.jsx";
 
 function receiptState(order) {
@@ -47,7 +48,7 @@ export function Ticket({ order, brand }) {
                 <div className="receipt-heading"><strong>#{order.numero_pedido}</strong><span>{timestamp(order.fecha)}</span></div>
                 <section><h3>{order.tipo === "mesa" ? "Mesa" : "Cliente / Destino"}</h3><strong>{destination(order)}</strong>
                     {order.tipo === "domicilio" && <><p>{order.direccion}</p><p>Tel. {order.telefono}</p>{order.referencia && <p>Referencia · {order.referencia}</p>}</>}
-                    {order.metodo_pago && <p>{order.metodo_pago}{order.cambio ? " · Paga con " + money(order.cambio) : ""}</p>}
+                    {order.metodo_pago && <p>{order.metodo_pago}</p>}
                     {order.estado_pago !== "pagado" && order.metodo_pago === "Transferencia" &&
                         <p>Verifica la transferencia de {money(order.monto_a_cobrar)} antes de entregar.</p>}
                 </section>
@@ -56,6 +57,7 @@ export function Ticket({ order, brand }) {
                     {order.tipo === "domicilio" && <div><dt>Envío</dt><dd>{money(order.costo_domicilio)}</dd></div>}
                     <div className="grand-total"><dt>Total</dt><dd>{money(order.total)}</dd></div>
                 </dl>
+                <CashDetail order={order}/>
             </div>
             {(brand.mensaje || brand.redes) && <div className="ticket-note">
                 <p>{brand.mensaje}</p><small>{brand.redes}</small>

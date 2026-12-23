@@ -1,7 +1,8 @@
+import { CashDetail, CashTender, changeDue } from "./CashTender.jsx";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { navigate, useApp, useResource } from "../../shared/state.jsx";
-import { Badge, destination, Empty, Heading, Icon, Modal, money, normalize, PaymentOptions, Resource, Search, subDestination, timestamp } from "../../shared/ui.jsx";
+import { ProductCategory, Badge, destination, Empty, Heading, Icon, Modal, money, normalize, PaymentOptions, Resource, Search, subDestination, timestamp } from "../../shared/ui.jsx";
 
 export function OrderAction({ action, order, onClose, onDone }) {
     const { api, notify, admin } = useApp();
@@ -9,23 +10,26 @@ export function OrderAction({ action, order, onClose, onDone }) {
     const [pending, setPending] = useState(false);
     const [error, setError] = useState("");
     const paying = action === "pay";
+    const [tender, setTender] = useState(order?.cambio ? String(order.cambio) : "");
+    const cash = paying && method === "0";
+    const short = cash && (tender === "" || changeDue(tender, order.total) < 0);
     const title = paying ? (order.tipo === "mesa" ? `Cobrar mesa ${order.mesa}` :
         order.metodo_pago === "Transferencia" ? "Confirmar transferencia" : "Registrar efectivo recibido")
         : order ? `Eliminar pedido #${order.numero_pedido}` : "Eliminar todos los pedidos";
     return <Modal title={title} onClose={() => { if (!pending) onClose(); }}>
         <form className="stack" onSubmit={async event => {
             event.preventDefault();
-            if (pending) return;
+            if (pending || short) return;
             const fields = new FormData(event.currentTarget);
             setPending(true);
             setError("");
             const path = paying ? `/pedidos/${order.numero_pedido}/cobrar` : "/pedidos/" + (order ? "eliminar_por_numero" : "eliminar_todos");
-            const body = paying ? { metodo_transferencia: Number(method), total_esperado: order.total }
+            const body = paying ? { metodo_transferencia: Number(method), total_esperado: order.total, ...(cash ? { cambio: Number(tender) } : {}) }
                 : { numero_pedido: order?.numero_pedido, pin: fields.get("pin"),
                     motivo: fields.get("motivo"), observacion: fields.get("observacion") };
             try {
                 const result = await api(path, { method: paying ? "POST" : "DELETE", body });
-                notify(result.mensaje);
+                notify(result.vuelto != null ? result.mensaje + " Vuelto · " + money(result.vuelto) : result.mensaje);
                 onClose();
                 onDone();
             } catch (error) {
@@ -35,9 +39,11 @@ export function OrderAction({ action, order, onClose, onDone }) {
             }
         }}>
             {paying ? <>
+                {order.tipo === "domicilio" && <p>Productos {money(order.subtotal)} + domicilio {money(order.costo_domicilio)}</p>}
                 <p>Pedido #{order.numero_pedido} · Total <strong>{money(order.total)}</strong></p>
                 {order.tipo === "mesa" ? <PaymentOptions value={method} onChange={event => setMethod(event.target.value)}/> :
                     <p className="muted">Confirma cuando hayas recibido el pago completo por {order.metodo_pago.toLowerCase()}.</p>}
+                {cash && <CashTender total={order.total} value={tender} onValue={setTender}/>}
             </> : <>
                 <p>{order ? "El pedido saldrá de las ventas y quedará en la auditoría." : "Se eliminarán todos los pedidos, incluidas las cuentas abiertas. Cada eliminación quedará en la auditoría."}</p>
                 <p className="muted">Responsable · @{admin.usuario}</p>
@@ -47,7 +53,7 @@ export function OrderAction({ action, order, onClose, onDone }) {
                 <label className="field">PIN de eliminación<input name="pin" type="password" inputMode="numeric" maxLength={12} required/></label>
             </>}
             {error && <p className="error" role="alert">{error}</p>}
-            <div className="actions"><button className={paying ? "btn primary" : "btn danger"} disabled={pending} type="submit">
+            <div className="actions"><button className={paying ? "btn primary" : "btn danger"} disabled={pending || short} type="submit">
                 {pending ? "Procesando…" : paying ? "Confirmar pago" : "Confirmar eliminación"}
             </button><button className="btn" type="button" disabled={pending} onClick={onClose}>Cancelar</button></div>
         </form>
@@ -56,7 +62,7 @@ export function OrderAction({ action, order, onClose, onDone }) {
 
 export function ProductLines({ items }) {
     return <ul className="receipt-lines">{items.map((item, index) => <li key={index}>
-        <span>{item.cantidad} × {item.producto || "Producto archivado"}{item.descripcion && <small>{item.descripcion}</small>}</span>
+        <span>{item.cantidad} × {item.producto || "Producto archivado"}<ProductCategory category={item.categoria}/>{item.descripcion && <small>{item.descripcion}</small>}</span>
         <strong>{money(item.precio * item.cantidad)}</strong>
     </li>)}</ul>;
 }
@@ -110,6 +116,7 @@ export function Orders({ selected }) {
                             <div><p className="eyebrow">Productos</p><ProductLines items={order.items}/></div>
                             <div className="order-meta"><p className="eyebrow">Datos del pedido</p><p>{timestamp(order.fecha)}</p>
                                 {order.tipo === "domicilio" && <><p>{order.direccion} · {order.telefono}</p>{order.referencia && <p>{order.referencia}</p>}<p>Envío · {money(order.costo_domicilio)}</p></>}
+                                <CashDetail order={order}/>
                                 <div className="actions">
                                     {order.estado_pago === "abierto" && <button className="btn small" onClick={() => { setDraft({ tipo: "mesa", mesa: String(order.mesa) }); navigate("nuevo"); }}>Agregar ronda</button>}
                                     {order.estado_pago !== "pagado" && !closed && <button className="btn primary small" onClick={() => setAction({ action: "pay", order })}>{order.tipo === "mesa" ? "Cobrar mesa" : order.metodo_pago === "Transferencia" ? "Confirmar transferencia" : "Registrar pago"}</button>}

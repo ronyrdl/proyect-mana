@@ -1,6 +1,7 @@
+import { MoneyInput } from "../../shared/MoneyInput.jsx";
 import { useState } from "react";
 import { useApp, useResource } from "../../shared/state.jsx";
-import { Heading, Icon, Modal, money, Resource } from "../../shared/ui.jsx";
+import { ProductCategory, Heading, Icon, Modal, money, Resource } from "../../shared/ui.jsx";
 import { Form } from "../../shared/Form.jsx";
 
 export function MenuEditor() {
@@ -46,7 +47,7 @@ export function MenuEditor() {
             <Resource {...products}>{items => {
                 const rows = items.filter(p => p.categoria_id === category.id);
                 return rows.length ? rows.map(p => <div className="manage-row user-row" key={p.id}>
-                    <div className="editor-info"><strong>{p.nombre}</strong>
+                    <div className="editor-info"><strong>{p.nombre}</strong><ProductCategory category={p.categoria}/>
                         {!p.activa && <small> · Deshabilitado</small>}
                         {p.descripcion && <p className="muted">{p.descripcion}</p>}
                     </div>
@@ -63,8 +64,7 @@ export function MenuEditor() {
                 <label className="field">{categoryForm ? "Nombre de la categoría" : "Nombre del producto"}
                     <input name="nombre" required maxLength={100} defaultValue={current?.nombre}/></label>
                 {!categoryForm && <>
-                    <label className="field">Precio (COP)<input name="precio" type="number" min=".01" max="100000000"
-                        step=".01" required defaultValue={current?.precio}/></label>
+                    <label className="field">Precio (COP)<MoneyInput name="precio" min={0.01} required defaultValue={current?.precio}/></label>
                     <label className="field">Descripción opcional<textarea name="descripcion" rows={3} maxLength={500}
                         defaultValue={current?.descripcion || ""}/></label>
                 </>}

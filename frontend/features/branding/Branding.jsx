@@ -6,7 +6,7 @@ import { Ticket } from "../orders/Receipt.jsx";
 const sample = {
     numero_pedido: 154, tipo: "mesa", mesa: 4, estado_pago: "pagado", metodo_pago: "Efectivo",
     fecha: new Date().toISOString().slice(0, 19), subtotal: 37000, total: 37000,
-    items: [{ producto: "Hamburguesa", cantidad: 2, precio: 16000 }, { producto: "Gaseosa", cantidad: 1, precio: 5000 }]
+    items: [{ producto: "Hamburguesa", categoria: "Hamburguesas", cantidad: 2, precio: 16000 }, { producto: "Gaseosa", categoria: "Bebidas", cantidad: 1, precio: 5000 }]
 };
 
 export function BrandedApp({ children }) {

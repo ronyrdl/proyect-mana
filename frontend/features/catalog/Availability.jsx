@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp, useResource } from "../../shared/state.jsx";
-import { Heading, money, Resource } from "../../shared/ui.jsx";
+import { ProductCategory, Heading, money, Resource } from "../../shared/ui.jsx";
 
 export function Availability() {
     const resource = useResource("/menu");
@@ -15,7 +15,7 @@ export function Availability() {
             </select></label>
             {!selected && <p className="muted">Elige una categoría para habilitar o deshabilitar sus productos.</p>}
             {items.filter(p => p.categoria === selected).map(p => <div key={p.id} className="manage-row user-row">
-                <div><strong>{p.nombre}</strong><p className="muted">{money(p.precio)} · {p.activa ? "Disponible" : "Deshabilitado"}</p></div>
+                <div><strong>{p.nombre}</strong><ProductCategory category={p.categoria}/><p className="muted">{money(p.precio)} · {p.activa ? "Disponible" : "Deshabilitado"}</p></div>
                 <button className={p.activa ? "btn small danger" : "btn small primary"} disabled={busy} onClick={async () => {
                     setBusy(true);
                     try {

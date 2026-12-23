@@ -45,7 +45,8 @@ function report(orders, period) {
         for (const item of order.items) {
             const productName = item.producto || "Producto archivado";
             const categoryName = item.categoria || "Sin categoría";
-            products.set(productName, (products.get(productName) || 0) + item.cantidad);
+            const productLabel = productName + " · " + categoryName;
+            products.set(productLabel, (products.get(productLabel) || 0) + item.cantidad);
             categories.set(categoryName, (categories.get(categoryName) || 0) + item.cantidad);
         }
     }

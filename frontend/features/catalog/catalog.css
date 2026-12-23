@@ -12,5 +12,5 @@
 }
 .product-button:hover:not(:disabled) { border-color: var(--orange); background: #24201c; }
 .product-button small { display: block; margin-top: .22rem; }
-.product-category { color: var(--orange-text); font-weight: 700; }
+.product-category { display: block; color: var(--orange-text); font-weight: 700; overflow-wrap: anywhere; }
 .product-button .icon { color: var(--orange-text); }

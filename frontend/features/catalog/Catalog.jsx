@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import { useApp, useResource } from "../../shared/state.jsx";
-import { Empty, Heading, Icon, money, normalize, Resource, Search } from "../../shared/ui.jsx";
+import { ProductCategory, Empty, Heading, Icon, money, normalize, Resource, Search } from "../../shared/ui.jsx";
 
 export function Catalog({ category }) {
     const products = useResource("/menu?venta=1", 30000);
@@ -28,9 +28,9 @@ export function Catalog({ category }) {
                 {matches.length ? <div className="product-grid">{matches.map(product =>
                     <motion.button className={product.promocion ? "product-button promo-card" : "product-button"} key={product.id} type="button" disabled={submitting}
                         whileTap={{ scale: .97 }} aria-label={`Agregar ${product.nombre}, ${product.categoria}, ${money(product.precio)}`}
-                        onClick={() => { if (changeQuantity(product, 1)) notify(`${product.nombre} agregado al carrito.`); }}>
+                        onClick={() => { if (changeQuantity(product, 1)) notify(`${product.nombre} · ${product.categoria} agregado al carrito.`); }}>
                         <span><strong>{product.nombre}</strong>
-                            {!selected && <small className="product-category">{product.categoria}</small>}
+                            <ProductCategory category={product.categoria}/>
                             {product.promocion && <small>{product.descripcion}</small>}
                             <small>{money(product.precio)}</small></span>
                         <Icon name="plus"/>

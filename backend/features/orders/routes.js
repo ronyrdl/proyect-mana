@@ -66,11 +66,13 @@ function registerOrders(router, db, protectDeletion) {
             for (const item of pricedItems) {
                 insertItem.run(numero, item.id, item.price, item.quantity, fecha, [item.combo, order.descripcion].filter(Boolean).join(" · "), item.name, item.category);
             }
-            const { estado_pago, metodo_pago, subtotal, total, costo_domicilio, monto_a_cobrar } =
+            const { estado_pago, metodo_pago, subtotal, total, costo_domicilio, monto_a_cobrar, cambio, vuelto } =
                 orderResponse(findOrder.get(req.localId, numero));
+            if (tipo === "domicilio" && cambio > 0 && cambio < total)
+                throw new HttpError(400, "El efectivo debe cubrir los productos y el domicilio.");
             const result = {
                 mensaje: tableAccount ? "Productos agregados a la cuenta." : "Pedido creado correctamente",
-                numero_pedido: numero, tipo, estado_pago, metodo_pago, subtotal, total, costo_domicilio, monto_a_cobrar
+                numero_pedido: numero, tipo, estado_pago, metodo_pago, subtotal, total, costo_domicilio, monto_a_cobrar, cambio, vuelto
             };
             if (key) saveRequest.run(req.admin.id, key, fingerprint, JSON.stringify(result));
             return { result, created: !tableAccount };
@@ -127,7 +129,11 @@ function registerOrders(router, db, protectDeletion) {
             }
             if (current.estado_pago === "pagado") return order;
             const shift = requireShift(db, req.localId);
-            pay.run(metodo_transferencia, req.body.cambio === undefined ? current.cambio : cambio, now(), numero, req.localId);
+            // Los clientes anteriores omiten el efectivo recibido cuando el pago es exacto.
+            const received = req.body.cambio === undefined ? (current.cambio || order.total) : cambio;
+            if (metodo_transferencia === 0 && received < order.total)
+                throw new HttpError(400, "El efectivo recibido es menor que el total.");
+            pay.run(metodo_transferencia, metodo_transferencia === 0 ? received : 0, now(), numero, req.localId);
             assignPayment(db, req.localId, numero, shift);
             return orderResponse(findOrder.get(req.localId, numero));
         });

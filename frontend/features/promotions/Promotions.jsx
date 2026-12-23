@@ -1,7 +1,8 @@
+import { MoneyInput } from "../../shared/MoneyInput.jsx";
 import { useState } from "react";
 import { useApp, useResource } from "../../shared/state.jsx";
 import { Form } from "../../shared/Form.jsx";
-import { Heading, Modal, Resource, money, timeZone } from "../../shared/ui.jsx";
+import { ProductCategory, Heading, Modal, Resource, money, timeZone } from "../../shared/ui.jsx";
 
 const week = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone }).format(new Date());
@@ -31,16 +32,15 @@ function Builder({ products, saved }) {
             <option value="">Selecciona un producto…</option>
             {[...new Set(available.map(p => p.categoria))].map(c =>
                 <optgroup key={c} label={c}>{available.filter(p => p.categoria === c).map(p =>
-                    <option key={p.id} value={p.id}>{p.nombre} · {money(p.precio)}</option>)}</optgroup>)}
+                    <option key={p.id} value={p.id}>{p.nombre} · {p.categoria} · {money(p.precio)}</option>)}</optgroup>)}
         </select></label>
         {items.map(i => <div className="promo-item" key={i.id}>
-            <span>{i.nombre}<small>{i.categoria} · {money(i.precio)} c/u</small></span>
+            <span>{i.nombre}<ProductCategory category={i.categoria}/><small>{money(i.precio)} c/u</small></span>
             <input type="number" aria-label={"Cantidad de " + i.nombre} min="1" max="99" required value={i.cantidad}
                 onChange={e => setItems(items.map(p => p.id === i.id ? { ...p, cantidad: e.target.value } : p))}/>
             <button type="button" className="btn small" aria-label={"Quitar " + i.nombre} onClick={() => setItems(items.filter(p => p.id !== i.id))}>Quitar</button>
         </div>)}
-        <label className="field">Precio por combo (COP)<input required type="number" min=".01" step=".01" max="100000000"
-            value={price} onChange={e => setPrice(e.target.value)} placeholder="30000"/></label>
+        <label className="field">Precio por combo (COP)<MoneyInput required min={0.01} onValue={setPrice} placeholder="30.000"/></label>
         <p className="muted">Por separado · {money(total)} {Number(price) > 0 && total > price && " · Ahorro " + money(total - price)}</p>
         <label className="field">Vigencia<select value={weekly ? "semana" : "fecha"} onChange={e => setWeekly(e.target.value === "semana")}>
             <option value="fecha">Una fecha</option><option value="semana">Repetir cada semana</option>

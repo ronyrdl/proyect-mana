@@ -26,3 +26,11 @@
 .receipt-body .totals, .receipt-body .grand-total { border-color: #aa9f95; }
 .receipt-body .grand-total dd { color: #111; }
 .receipt-tools p { margin: .5rem 0 .9rem; }
+.receipt-lines li > span { min-width: 0; overflow-wrap: anywhere; }
+.receipt .product-category { color: #a23e00; }
+@media print {
+    .receipt-lines .product-category { color: #000; }
+}
+.cash-detail { margin-top: .65rem; break-inside: avoid; }
+.cash-detail strong { display: block; margin-top: .2rem; font-size: 1.05em; }
+.receipt .cash-detail { border-top: 1px dashed #aa9f95; padding-top: .65rem; }

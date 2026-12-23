@@ -25,7 +25,7 @@ function parsePayment({ metodo_transferencia, cambio }) {
         throw new HttpError(400, "Selecciona efectivo o transferencia.");
     }
     const cash = cambio ?? 0;
-    if (!Number.isFinite(cash) || cash < 0 || cash > 100_000_000 || (metodo_transferencia === 1 && cash !== 0)) {
+    if (!Number.isFinite(cash) || cash < 0 || cash > 100_000_000 || Math.round(cash * 100) / 100 !== cash || (metodo_transferencia === 1 && cash !== 0)) {
         throw new HttpError(400, "El valor para cambio solo se admite en efectivo y debe ser válido.");
     }
     return { metodo_transferencia, cambio: Math.round(cash * 100) / 100 };
@@ -89,6 +89,8 @@ function orderResponse(order) {
     const subtotal = subtotal_centavos / 100;
     const total = (subtotal_centavos + costo_domicilio_centavos) / 100;
     return {
+        vuelto: metodo_transferencia === 0 && order.cambio > 0 && order.cambio >= total
+            ? (Math.round(order.cambio * 100) - subtotal_centavos - costo_domicilio_centavos) / 100 : null,
         ...fields, metodo_pago: methodLabel(metodo_transferencia), subtotal, total,
         costo_domicilio: costo_domicilio_centavos / 100,
         monto_a_cobrar: order.estado_pago === "pagado" ? 0 : total

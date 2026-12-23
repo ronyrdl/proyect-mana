@@ -1,3 +1,4 @@
+import { MoneyInput } from "../../shared/MoneyInput.jsx";
 import { useState } from "react";
 import { useApp } from "../../shared/state.jsx";
 import { Heading, Icon } from "../../shared/ui.jsx";
@@ -50,7 +51,7 @@ export function Setup() {
                 <label className="field">Nombre de la categoría<input name={"group" + g.key} placeholder="Ej. Bebidas" maxLength={100} required/></label>
                 {g.products.map(p => <div className="product-fields" key={p.key}>
                     <label className="field">Producto<input name={"name" + p.key} placeholder="Ej. Limonada" maxLength={100} required/></label>
-                    <label className="field">Precio (COP)<input name={"price" + p.key} type="number" min=".01" max="100000000" step=".01" required/></label>
+                    <label className="field">Precio (COP)<MoneyInput name={"price" + p.key} min={0.01} required/></label>
                     <label className="field">Descripción opcional<input name={"note" + p.key} maxLength={500}/></label>
                     {g.products.length > 1 && <button type="button" className="btn small" onClick={() => update(g,g.products.filter(x => x !== p))}>Quitar</button>}
                 </div>)}

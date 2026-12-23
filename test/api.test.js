@@ -657,3 +657,63 @@ test("combos por día: precio fijo, disponibilidad, retiro y conservación del p
     assert.equal((await sale())[0].id, weekly.data.id);
     assert.equal((await send("/productos/" + weekly.data.id + "/estado", { activo: 0 }, "PUT")).status, 404);
 });
+
+test("los puntos de miles en COP se conservan en caja y en los pedidos", async t => {
+    const { readCOP, formatCOP } = await import("../frontend/shared/cop.mjs");
+    for (const [typed, display, value] of [
+        ["1000", "1.000", 1000], ["20000", "20.000", 20000], ["100000", "100.000", 100000],
+        ["100.000", "100.000", 100000], ["1.234.567,50", "1.234.567,50", 1234567.5]
+    ]) {
+        let field = "";
+        for (const key of typed) field = readCOP(field + key).display;
+        assert.equal(field, display);
+        assert.equal(Number(readCOP(typed, true).value), value);
+        assert.equal(formatCOP(value), "$\u00a0" + display);
+    }
+    for (const invalid of ["10.50", "10,000", "1e3", "-200", "1.000,999"])
+        assert.equal(readCOP(invalid, true), null);
+
+    const { request, setToken, db } = await setup(t);
+    const post = (path, body) => request("/api/v1" + path, { method: "POST", body });
+    setToken((await post("/login", { usuario: "ronaldo", contraseña: "mana123" })).data.token);
+    const base = Math.round(Number(readCOP("100.000", true).value) * 100);
+    assert.equal((await post("/caja/abrir", { base })).status, 201);
+    assert.equal(db.prepare("SELECT base FROM cajas WHERE cierre IS NULL").get().base, 10000000);
+    assert.equal((await request("/api/v1/caja")).data.actual.esperado, 10000000);
+    const [category] = (await request("/api/v1/categorias")).data;
+    const product = await post("/productos", { nombre: "Prueba de miles", categoria_id: category.id,
+        precio: Number(readCOP("20.000", true).value) });
+    const order = await post("/pedidos", { tipo: "mesa", mesa: 75, items: [{ producto_id: product.data.id, cantidad: 5 }] });
+    assert.equal(formatCOP(order.data.total), "$\u00a0100.000");
+});
+
+test("efectivo y vuelto de mesa y domicilio se calculan sobre la venta con envío", async t => {
+    const { request, setToken } = await setup(t);
+    const post = (path, body) => request("/api/v1" + path, { method: "POST", body });
+    setToken((await post("/login", { usuario: "ronaldo", contraseña: "mana123" })).data.token);
+    await post("/caja/abrir", { base: 0 });
+    const [category] = (await request("/api/v1/categorias")).data;
+    const product = await post("/productos", { categoria_id: category.id, nombre: "Prueba de vuelto", precio: 50000 });
+    const items = cantidad => [{ producto_id: product.data.id, cantidad }];
+    const mesa = (await post("/pedidos", { tipo: "mesa", mesa: 91, items: items(1) })).data;
+    const pay = (o, cambio) => post("/pedidos/" + o.numero_pedido + "/cobrar", { metodo_transferencia: 0, cambio });
+    assert.equal((await pay(mesa, 49000)).status, 400);
+    assert.equal((await pay(mesa, 0)).status, 400);
+    assert.equal((await pay(mesa, 100000)).data.vuelto, 50000);
+    const delivery = { tipo: "domicilio", cliente: "Prueba", telefono: "3001234567", direccion: "Calle 20",
+        costo_domicilio: 10000, items: items(2), metodo_transferencia: 0 };
+    assert.equal((await post("/pedidos", { ...delivery, cambio: 100000 })).status, 400);
+    const order = (await post("/pedidos", { ...delivery, cambio: 150000 })).data;
+    assert.equal(order.total, 110000);
+    assert.equal(order.vuelto, 40000);
+    assert.equal((await pay(order, 100000)).status, 400);
+    assert.equal((await pay(order, 120000)).data.vuelto, 10000);
+    const saved = (await request("/pedidos/resumen")).data.find(o => o.numero_pedido === order.numero_pedido);
+    assert.equal(saved.cambio, 120000);
+    assert.equal(saved.vuelto, 10000);
+    assert.equal((await request("/api/v1/caja")).data.actual.efectivo, 16000000);
+    const exact = (await post("/pedidos", delivery)).data;
+    assert.equal(exact.vuelto, null);
+    assert.equal((await pay(exact, 110000)).data.vuelto, 0);
+    assert.equal((await post("/pedidos", { ...delivery, metodo_transferencia: 1, pago_confirmado: true })).data.vuelto, null);
+});

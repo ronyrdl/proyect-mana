@@ -2,9 +2,8 @@ import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 
 export const timeZone = "America/Bogota";
-const currency = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+export { formatCOP as money } from "./cop.mjs";
 const dateTime = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short", timeZone });
-export const money = value => currency.format(value);
 export const sqlDate = value => new Date(value ? value.replace(" ", "T") + "Z" : NaN);
 export const timestamp = value => value ? dateTime.format(sqlDate(value)) : "Fecha sin registrar";
 export const units = items => items.reduce((sum, item) => sum + item.cantidad, 0);
@@ -81,4 +80,8 @@ export function PaymentOptions({ value, onChange }) {
         <label><input required type="radio" name="metodo" value="0" checked={value === "0"} onChange={onChange}/><strong>Efectivo</strong></label>
         <label><input required type="radio" name="metodo" value="1" checked={value === "1"} onChange={onChange}/><strong>Transferencia</strong></label>
     </div></fieldset>;
+}
+
+export function ProductCategory({ category }) {
+    return <small className="product-category">{category || "Sin categoría"}</small>;
 }

@@ -1,7 +1,9 @@
+import { CashDetail, CashTender, changeDue } from "./CashTender.jsx";
+import { MoneyInput } from "../../shared/MoneyInput.jsx";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { navigate, pendingOrderKey, useApp, useResource } from "../../shared/state.jsx";
-import { cartTotal, Heading, Icon, Modal, money, PaymentOptions } from "../../shared/ui.jsx";
+import { ProductCategory, cartTotal, Heading, Icon, Modal, money, PaymentOptions } from "../../shared/ui.jsx";
 
 const emptyDraft = { tipo: "mesa", mesa: "", cliente: "", telefono: "", direccion: "", referencia: "", costo_domicilio: "", descripcion: "" };
 
@@ -25,12 +27,13 @@ export function Checkout() {
     const subtotal = cartTotal(cart);
     const fee = table ? 0 : Number(details.costo_domicilio) || 0;
     const total = (Math.round(subtotal * 100) + Math.round(fee * 100)) / 100;
+    const short = !table && step === "payment" && method === "0" && cashTender !== "" && changeDue(cashTender, total) < 0;
     const update = (name, value) => setDraft(current => ({ ...emptyDraft, ...current, [name]: value }));
     const field = (name, label, props = {}) => <label className="field">{label}<input name={name} value={details[name]} onChange={event => update(name, event.target.value)} {...props}/></label>;
 
     async function submit(event) {
         event.preventDefault();
-        if (submitting || closed || unavailable || !cart.length) return;
+        if (short || submitting || closed || unavailable || !cart.length) return;
         setError("");
         if (!table && step === "details") {
             setStep("payment");
@@ -52,6 +55,9 @@ export function Checkout() {
             sessionStorage.removeItem("mana-pending-order");
             clearCart();
             setDraft(emptyDraft);
+            setCashTender("");
+            setConfirmed(false);
+            setMethod("0");
             setStep("details");
             notify(order.mensaje);
             setResult(order);
@@ -76,11 +82,11 @@ export function Checkout() {
             <section className="panel"><p className="eyebrow">Productos</p><h2>{cart.length} {cart.length === 1 ? "referencia" : "referencias"}</h2>
                 {cart.length ? <ul className="cart-items"><AnimatePresence initial={false}>{cart.map(item =>
                     <motion.li layout key={item.id} exit={{ opacity: 0, x: -12 }}>
-                        <div><strong>{item.nombre}</strong>{menu.data && !menu.data.some(p => p.id === item.id && p.activa) && <small className="error">No disponible</small>}{item.combo && <small>{item.combo}</small>}<small>{money(item.precio)} c/u</small></div>
+                        <div><strong>{item.nombre}</strong><ProductCategory category={item.categoria}/>{menu.data && !menu.data.some(p => p.id === item.id && p.activa) && <small className="error">No disponible</small>}{item.combo && <small>{item.combo}</small>}<small>{money(item.precio)} c/u</small></div>
                         <div className="quantity">
-                            <button className="icon-btn" type="button" aria-label={`Quitar una unidad de ${item.nombre}`} disabled={submitting} onClick={() => changeQuantity(item, -1)}>−</button>
+                            <button className="icon-btn" type="button" aria-label={`Quitar una unidad de ${item.nombre}, ${item.categoria || "Sin categoría"}`} disabled={submitting} onClick={() => changeQuantity(item, -1)}>−</button>
                             <span>{item.cantidad}</span>
-                            <button className="icon-btn" type="button" aria-label={`Agregar una unidad de ${item.nombre}`} disabled={submitting || item.cantidad >= 99} onClick={() => changeQuantity(item, 1)}>+</button>
+                            <button className="icon-btn" type="button" aria-label={`Agregar una unidad de ${item.nombre}, ${item.categoria || "Sin categoría"}`} disabled={submitting || item.cantidad >= 99} onClick={() => changeQuantity(item, 1)}>+</button>
                         </div><strong className="line-total">{money(item.precio * item.cantidad)}</strong>
                     </motion.li>)}</AnimatePresence></ul> : <p className="muted">Todavía no hay productos en el carrito.</p>}
             </section>
@@ -99,7 +105,8 @@ export function Checkout() {
                             <div className="fields-grid">{field("cliente", "Nombre", {maxLength: 100, required: true})}{field("telefono", "Teléfono", {type: "tel", maxLength: 24, required: true})}</div>
                             {field("direccion", "Dirección", {maxLength: 240, required: true})}
                             {field("referencia", "Referencia opcional", {maxLength: 240})}
-                            {field("costo_domicilio", "Costo de envío (COP)", {type: "number", min: ".01", max: "100000000", step: ".01", required: true})}
+                            <label className="field">Costo de envío (COP)<MoneyInput min={0.01} required defaultValue={details.costo_domicilio}
+                                onValue={value => update("costo_domicilio", value)}/></label>
                         </>}
                         <label className="field">Notas del pedido<textarea value={details.descripcion} maxLength={500} onChange={event => update("descripcion", event.target.value)}/></label>
                         <button className="btn primary full" type="submit" disabled={submitting || closed || unavailable || !cart.length}>{submitting ? "Registrando…" : table ? (open ? "Agregar a la cuenta" : "Registrar pedido de mesa") : "Continuar al pago"}<Icon name="chevron"/></button>
@@ -107,10 +114,10 @@ export function Checkout() {
                         <p className="eyebrow">Pago del domicilio</p><h2>¿Cómo va a pagar?</h2>
                         <PaymentOptions value={method} onChange={event => { setMethod(event.target.value); setConfirmed(false); }}/>
                         {method === "1" ? <label className="check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)}/> Transferencia recibida</label> :
-                            <label className="field">¿Con cuánto paga? (opcional)<input type="number" value={cashTender} min="0" max="100000000" step=".01" onChange={event => setCashTender(event.target.value)}/></label>}
+                            <CashTender delivery total={total} value={cashTender} onValue={setCashTender}/>}
                         <p className="callout">{method === "0" ? "El comprobante indicará cuánto debe cobrar el domiciliario." :
                             confirmed ? "El comprobante indicará que ya está pagado." : "El pedido quedará pendiente hasta que confirmes la transferencia."}</p>
-                        <button className="btn primary full" type="submit" disabled={submitting || closed || unavailable || !cart.length}>{submitting ? "Registrando…" : "Confirmar domicilio"}<Icon name="chevron"/></button>
+                        <button className="btn primary full" type="submit" disabled={short || submitting || closed || unavailable || !cart.length}>{submitting ? "Registrando…" : "Confirmar domicilio"}<Icon name="chevron"/></button>
                         <button className="btn full" type="button" disabled={submitting} onClick={() => { setError(""); setStep("details"); }}>Editar entrega</button>
                     </motion.div>}
                 </AnimatePresence>
@@ -124,6 +131,7 @@ export function Checkout() {
         </div>
         {result && <Modal title={`Pedido #${result.numero_pedido} registrado`} onClose={() => setResult(null)}>
             <p>Total {result.tipo === "mesa" ? "de la cuenta" : "del pedido"} · <strong>{money(result.total)}</strong></p>
+            <CashDetail order={result}/>
             <div className="actions"><button className="btn primary" onClick={() => navigate("comprobante", result.numero_pedido)}>Ver comprobante</button>
                 <button className="btn" onClick={() => navigate("pedidos")}>Ver pedidos</button>
                 <button className="btn" onClick={() => setResult(null)}>Listo</button></div>
