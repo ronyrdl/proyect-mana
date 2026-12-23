@@ -40,14 +40,16 @@ function createApp({ db, orm }, config) {
     });
     app.get(/^\/html\/([\w-]+)\.html?$/, (req, res, next) => {
         const page = req.params[0];
-        if (Object.hasOwn(oldPages, page)) return res.redirect("/#" + oldPages[page]);
+        if (Object.hasOwn(oldPages, page)) return res.redirect("/login#" + oldPages[page]);
         const category = oldCategories[page.replace(/-(pd|cl)$/, "")];
         if (typeof category === "string") {
             const view = page.endsWith("-pd") ? "nuevo" : "menu";
-            return res.redirect(`/#${view}/${encodeURIComponent(category)}`);
+            return res.redirect(`/login#${view}/${encodeURIComponent(category)}`);
         }
         next();
     });
+    app.get("/", (req, res) => res.sendFile(path.join(publicDir, "landing", "index.html")));
+    app.get("/login", (req, res) => res.sendFile(path.join(publicDir, "index.html")));
     app.use(express.static(publicDir));
 
     const router = express.Router();

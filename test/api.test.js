@@ -148,8 +148,14 @@ test("mantiene el catálogo, registra pedidos completos y protege el historial",
 
     const oldPage = await request("/html/bebidas-pd.htm");
     assert.equal(oldPage.status, 302);
-    assert.match(oldPage.headers, /location: \/#nuevo\/Bebidas/i);
-    const frontend = await request("/");
+    assert.match(oldPage.headers, /location: \/login#nuevo\/Bebidas/i);
+    const landing = await request("/");
+    assert.equal(landing.status, 200);
+    assert.ok(landing.data.includes('href="/login">Iniciar sesión'));
+    assert.ok(!landing.data.includes("/build/mana.js"));
+    assert.equal((await request("/landing/")).status, 200);
+    assert.equal((await request("/landing/bookmarks.js")).status, 200);
+    const frontend = await request("/login");
     assert.equal(frontend.status, 200);
     assert.match(frontend.data, /src="\/build\/mana\.js"/);
     const script = await request("/build/mana.js");
