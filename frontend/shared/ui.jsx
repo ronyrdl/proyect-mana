@@ -35,7 +35,7 @@ export function Icon({ name }) {
 
 export function Brand() {
     return <span className="brand"><span className="brand-mark"><img src="/img/moke.svg" alt=""/></span>
-        <span className="brand-word">MOKE<small>PEDIDOS</small></span></span>;
+        <span className="brand-word">MOKE</span></span>;
 }
 
 export function Heading({ title, label, children }) {

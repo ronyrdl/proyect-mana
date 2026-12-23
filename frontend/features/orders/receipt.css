@@ -15,9 +15,8 @@
 .receipt .brand { gap: .35rem; }
 .receipt .brand-mark { background: transparent; width: 28px; height: 28px; }
 .receipt .brand-word { font-size: .85rem; }
-.receipt .brand-word small { font-size: .42rem; }
 .receipt > header, .receipt-body { padding: 1rem 1.35rem; }
-.receipt small, .receipt .brand-word small, .receipt dt { color: #463d37; }
+.receipt small, .receipt dt { color: #463d37; }
 .receipt-status { padding: .85rem 1rem; border-block: 3px solid #141414; text-align: center; font-size: clamp(1.15rem, 2.6vw, 1.7rem); font-weight: 920; }
 .receipt-heading { display: flex; justify-content: space-between; gap: .5rem; font-size: .78rem; }
 .receipt-body section { border-top: 1px dashed #aa9f95; margin-top: .9rem; padding-top: .7rem; }
