@@ -1,10 +1,10 @@
 import { useResource } from "../../shared/hooks/useResource.js";
-import { useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { useApp } from "../../shared/state.jsx";
-import { Heading, Resource, money, timestamp, timeZone, sqlDate, stateLabel } from "../../shared/ui.jsx";
+import { Heading, Resource, money, timestamp, stateLabel } from "../../shared/ui.jsx";
 import { ProductLines } from "../orders/Orders.jsx";
 
-const calendar = new Intl.DateTimeFormat("sv-SE", { timeZone });
+
 function Entry({ row }) {
     const payment = row.metodo_transferencia === null ? "Sin definir" : row.metodo_transferencia ? "Transferencia" : "Efectivo";
     return <article className="panel stack">
@@ -22,38 +22,59 @@ function Entry({ row }) {
     </article>;
 }
 
-function Report({ rows }) {
-    const { admin } = useApp();
+export function Audit() {
+    const { admin, services, notify } = useApp();
     const [date, setDate] = useState("");
     const [user, setUser] = useState("");
-    const users = [...new Set(rows.map(r => r.usuario))].sort();
-    const filtered = rows.filter(r => (!user || r.usuario === user) && (!date || calendar.format(sqlDate(r.fecha)) === date));
-    const total = filtered.reduce((sum, r) => sum + r.total_centavos, 0);
-    return <div className="audit stack">
-        <div className="audit-filters">
-            <label className="field">Fecha de eliminación<input type="date" value={date} onChange={e => setDate(e.target.value)}/></label>
-            <label className="field">Administrador<select value={user} onChange={e => setUser(e.target.value)}>
-                <option value="">Todos</option>{users.map(u => <option key={u} value={u}>@{u}</option>)}
-            </select></label>
-            <button className="btn" onClick={() => { setDate(""); setUser(""); }}>Limpiar filtros</button>
-            <button className="btn primary" disabled={!filtered.length} onClick={() => window.print()}>Imprimir / PDF</button>
-        </div>
-        <section className="panel stack">
-            <p className="eyebrow">{admin.restaurante} · Pedidos eliminados</p>
-            <p>{date || "Todas las fechas"} · {user ? "@" + user : "Todos los administradores"}</p>
-            <h2>{filtered.length} pedidos · {money(total / 100)}</h2>
-            <p className="muted">El valor incluye pedidos sin cobrar. No se descuenta de nuevo de la caja.</p>
-        </section>
-        {filtered.map(row => <Entry row={row} key={row.id}/>)}
-        {!filtered.length && <p className="muted">No hay eliminaciones para esta selección.</p>}
-    </div>;
-}
-
-export function Audit() {
-    const { services } = useApp();
-    const audit = useResource(services.audit.list);
+    const [pages, setPages] = useState([]);
+    const [printing, setPrinting] = useState(false);
+    const [printRows, setPrintRows] = useState(null);
+    const before = pages.at(-1);
+    const filters = useCallback(() => ({ ...(date && { date }), ...(user && { user }) }), [date, user]);
+    const load = useCallback(signal => services.audit.list({
+        ...filters(), limit: 30, ...(before && { before })
+    }, signal), [services, filters, before]);
+    const audit = useResource(load);
+    async function print() {
+        setPrinting(true);
+        try {
+            setPrintRows(await services.audit.list(filters()));
+        } catch (error) {
+            notify(error.message);
+            setPrinting(false);
+        }
+    }
+    useEffect(() => {
+        if (!printRows) return;
+        window.print();
+        setPrintRows(null);
+        setPrinting(false);
+    }, [printRows]);
     return <>
         <Heading title="Auditoría" label="Control de pedidos"><a className="btn" href="#pedidos">Volver a pedidos</a></Heading>
-        <Resource {...audit}>{rows => <Report rows={rows}/>}</Resource>
+        <Resource {...audit}>{({ rows, users, count, total, next }) => {
+            return <div className="audit stack">
+                <div className="audit-filters">
+                    <label className="field">Fecha de eliminación<input type="date" value={date} disabled={printing} onChange={e => { setPages([]); setDate(e.target.value); }}/></label>
+                    <label className="field">Administrador<select value={user} disabled={printing} onChange={e => { setPages([]); setUser(e.target.value); }}>
+                        <option value="">Todos</option>{users.map(u => <option key={u} value={u}>@{u}</option>)}
+                    </select></label>
+                    <button className="btn" disabled={printing} onClick={() => { setPages([]); setDate(""); setUser(""); }}>Limpiar filtros</button>
+                    <button className="btn primary" disabled={printing || !count} onClick={print}>Imprimir / PDF</button>
+                </div>
+                <section className="panel stack">
+                    <p className="eyebrow">{admin.restaurante} · Pedidos eliminados</p>
+                    <p>{date || "Todas las fechas"} · {user ? "@" + user : "Todos los administradores"}</p>
+                    <h2>{count} pedidos · {money(total / 100)}</h2>
+                    <p className="muted">El valor incluye pedidos sin cobrar. No se descuenta de nuevo de la caja.</p>
+                </section>
+                {(printRows || rows).map(row => <Entry row={row} key={row.id}/>)}
+                {!count && <p className="muted">No hay eliminaciones para esta selección.</p>}
+                {!printRows && <div className="actions">
+                    {pages.length > 0 && <button className="btn small" onClick={() => setPages(pages.slice(0,-1))}>← Anterior</button>}
+                    {next && <button className="btn small" onClick={() => setPages([...pages, next])}>Siguiente →</button>}
+                </div>}
+            </div>;
+        }}</Resource>
     </>;
 }

@@ -15,6 +15,7 @@ function readConfig(env = process.env) {
 
     return {
         port,
+        monitor: production || env.MOKE_METRICS === "1",
         behindCaddy: env.MOKE_BEHIND_CADDY === "1",
         bootstrap: env.MOKE_SUPER_USER || env.MOKE_SUPER_PASSWORD ? { user: env.MOKE_SUPER_USER, password: env.MOKE_SUPER_PASSWORD } : null,
         host: env.HOST || "0.0.0.0",

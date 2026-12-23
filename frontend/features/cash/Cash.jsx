@@ -2,7 +2,7 @@ import { useCash, useCashDetail } from "./hooks/useCash.js";
 import { useResource } from "../../shared/hooks/useResource.js";
 import { formatCOP } from "../../shared/cop.mjs";
 import { MoneyInput } from "../../shared/MoneyInput.jsx";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useApp } from "../../shared/state.jsx";
 import { Heading, Modal, Resource, timestamp } from "../../shared/ui.jsx";
 import { Form } from "../../shared/Form.jsx";
@@ -98,7 +98,10 @@ export function Cash() {
     const { services, notify } = useApp();
     const manager = useApp().admin.rol === "admin";
     const live = useCash();
-    const history = useResource(manager ? services.cash.history : null);
+    const [pages, setPages] = useState([]);
+    const before = pages.at(-1);
+    const load = useCallback(signal => services.cash.history(before, signal), [services, before]);
+    const history = useResource(manager ? load : null);
     const [detail, setDetail] = useState(null);
     const [modal, setModal] = useState(null);
     const cancel = () => setModal(null);
@@ -117,7 +120,7 @@ export function Cash() {
         cancel();
         notify(result.mensaje);
         await Promise.all([live.reload(), history.reload()]);
-        if (manager && operation === services.cash.close) setDetail(result.id);
+        if (manager && operation === services.cash.close) { setPages([]); setDetail(result.id); }
     }
     if (detail) return <Detail id={detail} back={() => setDetail(null)}/>;
     const shift = live.data?.actual;
@@ -140,11 +143,17 @@ export function Cash() {
                 </section>}
             </Resource>
             {manager && <section className="panel stack cash"><h2>Historial de cierres</h2>
-                <Resource {...history}>{rows => rows.length ? rows.map(s =>
+                <Resource {...history}>{({rows, next}) => <>
+                    {rows.length ? rows.map(s =>
                     <button key={s.id} className="cash-row" onClick={() => setDetail(s.id)}>
                         <span>#{s.id} · {timestamp(s.cierre)}<small>{s.cierra} · {difference(s.contado - s.esperado)}</small></span>
                         <b>{money(s.contado)} →</b>
-                    </button>) : <p className="muted">Todavía no hay cierres.</p>}</Resource>
+                    </button>) : <p className="muted">Todavía no hay cierres.</p>}
+                    <div className="actions">
+                        {pages.length > 0 && <button className="btn small" onClick={() => setPages(pages.slice(0,-1))}>← Anterior</button>}
+                        {next && <button className="btn small" onClick={() => setPages([...pages, next])}>Siguiente →</button>}
+                    </div>
+                </>}</Resource>
             </section>}
         </div>
         {modal && <Movement {...modal} save={save} cancel={cancel}/>}

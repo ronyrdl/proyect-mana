@@ -1,6 +1,6 @@
 const API_BASE = "/api/v1";
 
-async function request(route, token, { method = "GET", body, key, signal } = {}) {
+async function request(route, token, { method = "GET", body, key, signal, onEvent } = {}) {
     const headers = {};
     if (token) headers.Authorization = "Bearer " + token;
     if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -11,6 +11,17 @@ async function request(route, token, { method = "GET", body, key, signal } = {})
     } catch (error) {
         if (signal?.aborted) throw error;
         throw new Error("No se pudo conectar con el servidor. Intenta de nuevo.");
+    }
+    if (response.ok && onEvent) {
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) return;
+            const messages = (buffer + value).split("\n\n");
+            buffer = messages.pop();
+            for (const message of messages) if (message.startsWith("data: ")) onEvent(message.slice(6));
+        }
     }
     const data = await response.json().catch(() => null);
     if (!response.ok || data === null) {
@@ -32,6 +43,7 @@ export function createHttpClient(getToken, onExpired) {
         }
     }
     return {
+        watch: (route, signal, onEvent) => send(route, { signal, onEvent }),
         get: (route, signal) => send(route, { signal }),
         post: (route, body, key) => send(route, { method: "POST", body, key }),
         postAnonymous: (route, body) => send(route, { method: "POST", body }, true),

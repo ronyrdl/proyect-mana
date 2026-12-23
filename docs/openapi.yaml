@@ -1,0 +1,105 @@
+openapi: 3.0.3
+info:
+  title: Moke · Consultas operativas y reportes
+  version: 1.0.0
+  description: Las consultas usan el restaurante de la sesión. Los importes de caja y auditoría se expresan en centavos.
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    before:
+      name: before
+      in: query
+      description: Cursor next de la página anterior. Se omite para la primera página.
+      schema: {type: integer, minimum: 1}
+    limit:
+      name: limit
+      in: query
+      description: Tamaño de página. En auditoría y cierres se debe indicar para activar la paginación.
+      schema: {type: integer, minimum: 1, maximum: 100}
+    method:
+      in: query
+      name: method
+      schema: {type: string, enum: [Efectivo, Transferencia]}
+paths:
+  /pedidos/lista:
+    get:
+      summary: Pedidos de la sesión en orden descendente, 30 por defecto
+      parameters:
+        - {$ref: '#/components/parameters/before'}
+        - {$ref: '#/components/parameters/limit'}
+        - {$ref: '#/components/parameters/method'}
+        - {in: query, name: q, schema: {type: string, maxLength: 150}}
+        - {in: query, name: pending, schema: {type: string, enum: ['1']}}
+      responses:
+        '200':
+          description: Página con líneas e importes en pesos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {type: array, items: {type: object}}
+                  next: {type: integer, nullable: true}
+        '400': {description: Filtros inválidos}
+  /pedidos/detalle/{numero}:
+    get:
+      summary: Consulta individual del comprobante
+      parameters:
+        - {name: numero, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Pedido con sus productos}
+        '404': {description: Pedido inexistente o fuera del alcance de la sesión}
+  /pedidos/mesas:
+    get:
+      summary: Mesas abiertas para el carrito
+      responses:
+        '200': {description: Lista de mesas sin sus líneas de consumo}
+  /pedidos/eventos:
+    get:
+      summary: Avisos de cambios del restaurante
+      responses:
+        '200':
+          description: Eventos ready y refresh. Vuelve a consultar las vistas al recibir un aviso.
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '429': {description: Límite de conexiones simultáneas}
+  /ventas:
+    get:
+      summary: Ventas del administrador según el calendario de Colombia
+      parameters:
+        - {in: query, name: period, schema: {type: string, enum: [today, week, all], default: today}}
+        - {in: query, name: view, schema: {type: string, enum: [summary, page, print], default: summary}}
+        - {$ref: '#/components/parameters/before'}
+        - {$ref: '#/components/parameters/method'}
+      responses:
+        '200': {description: Resumen del período o filas por método. El gráfico usa centavos y los totales usan pesos.}
+        '403': {description: Requiere administrador del restaurante}
+  /auditoria:
+    get:
+      summary: Eliminaciones del restaurante
+      parameters:
+        - {$ref: '#/components/parameters/before'}
+        - {$ref: '#/components/parameters/limit'}
+        - {in: query, name: date, schema: {type: string, format: date}}
+        - {in: query, name: user, schema: {type: string, maxLength: 100}}
+      responses:
+        '200': {description: "Con límite devuelve rows, next, users, count y total del conjunto filtrado"}
+        '403': {description: Requiere administrador del restaurante}
+  /caja/historial:
+    get:
+      summary: Cierres de caja del restaurante
+      parameters:
+        - {$ref: '#/components/parameters/before'}
+        - {$ref: '#/components/parameters/limit'}
+      responses:
+        '200': {description: Lista completa o página con rows y next}
+        '403': {description: Requiere administrador del restaurante}

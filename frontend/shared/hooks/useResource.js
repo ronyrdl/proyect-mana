@@ -22,9 +22,15 @@ export function useResource(load, poll = 0) {
         }
     }, [load]);
     useEffect(() => {
+        setData(null);
+        setError("");
         reload();
-        const timer = poll ? setInterval(() => { if (!document.hidden) reload(true); }, poll) : null;
-        return () => { controller.current?.abort(); clearInterval(timer); };
+        return () => controller.current?.abort();
+    }, [reload]);
+    useEffect(() => {
+        if (!poll) return;
+        const timer = setInterval(() => { if (!document.hidden) reload(true); }, poll);
+        return () => clearInterval(timer);
     }, [reload, poll]);
     return { data, error, reload };
 }

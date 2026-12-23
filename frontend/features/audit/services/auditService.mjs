@@ -1,5 +1,5 @@
 export function createAuditService(http) {
     return {
-        list: signal => http.get("/auditoria", signal)
+        list: (params, signal) => http.get("/auditoria?" + new URLSearchParams(params), signal)
     };
 }

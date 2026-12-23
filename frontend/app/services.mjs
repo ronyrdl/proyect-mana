@@ -1,3 +1,4 @@
+import { createReportsService } from "../features/reports/services/reportsService.mjs";
 import { createAuthService } from "../features/auth/services/authService.mjs";
 import { createCashService } from "../features/cash/services/cashService.mjs";
 import { createOrdersService } from "../features/orders/services/ordersService.mjs";
@@ -9,6 +10,7 @@ import { createRestaurantsService } from "../features/restaurants/services/resta
 
 export function createServices(http) {
     return {
+        reports: createReportsService(http),
         auth: createAuthService(http),
         cash: createCashService(http),
         orders: createOrdersService(http),

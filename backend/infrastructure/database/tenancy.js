@@ -1,6 +1,6 @@
 const { randomBytes, scryptSync } = require("node:crypto");
 
-function migrateTenancy(db, bootstrap, requireNewOwner) {
+function migrateTenancy(db) {
     db.exec(`
         CREATE TABLE IF NOT EXISTS restaurantes (
             id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -36,6 +36,9 @@ function migrateTenancy(db, bootstrap, requireNewOwner) {
         db.exec("ALTER TABLE restaurantes ADD COLUMN pin_hash TEXT");
     if (!db.prepare("PRAGMA table_info(usuarios)").all().some(c => c.name === "perfil"))
         db.exec("ALTER TABLE usuarios ADD COLUMN perfil TEXT NOT NULL DEFAULT 'admin' CHECK(perfil IN ('admin','empleado'))");
+}
+
+function ensureOwner(db, bootstrap, requireNewOwner) {
     const owner = db.prepare("SELECT 1 FROM usuarios WHERE rol='superadmin'").get();
     if (requireNewOwner && owner) throw new Error("Ya existe un superadministrador. Se conserva su contraseña.");
     if (bootstrap && !owner) {
@@ -51,4 +54,4 @@ function migrateTenancy(db, bootstrap, requireNewOwner) {
     }
 }
 
-module.exports = { migrateTenancy };
+module.exports = { migrateTenancy, ensureOwner };

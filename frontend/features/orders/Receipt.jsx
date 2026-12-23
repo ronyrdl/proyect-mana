@@ -1,6 +1,7 @@
+import { useCallback } from "react";
 import { useResource } from "../../shared/hooks/useResource.js";
 import { useApp } from "../../shared/state.jsx";
-import { Brand, destination, Empty, Heading, Icon, money, Resource, timestamp } from "../../shared/ui.jsx";
+import { Brand, destination, Heading, Icon, money, Resource, timestamp } from "../../shared/ui.jsx";
 import { CashDetail } from "./CashTender.jsx";
 import { ProductLines } from "./Orders.jsx";
 
@@ -12,20 +13,19 @@ function receiptState(order) {
 
 export function Receipt({ number }) {
     const { services, notify, brand } = useApp();
-    const resource = useResource(services.orders.summary);
+    const load = useCallback(signal => services.orders.detail(number, signal), [services, number]);
+    const resource = useResource(load);
     return <>
         <Heading label="Comprobante" title={`Pedido #${number}`}><a className="btn" href={`#pedidos/${number}`}>Volver a pedidos</a></Heading>
-        <Resource {...resource}>{records => {
-            const order = records.find(item => item.numero_pedido === Number(number));
-            if (!order) return <Empty>El pedido ya no está disponible.</Empty>;
+        <Resource {...resource}>{order => {
             return <div className="receipt-layout">
                 <Ticket order={order} brand={brand}/>
                 <div className="receipt-tools">
                     <h2>Comprobante {order.tipo === "domicilio" ? "de entrega" : "del pedido"}</h2>
                     <p className="muted">Selecciona papel de {brand.papel} mm en la impresora o guarda el pedido como PDF.</p>
                     <button className="btn primary full" onClick={async () => {
-                        const records = await resource.reload(true);
-                        if (!records?.some(item => item.numero_pedido === order.numero_pedido)) return notify("No se pudo verificar el estado del pedido.");
+                        const latest = await resource.reload(true);
+                        if (latest?.numero_pedido !== order.numero_pedido) return notify("No se pudo verificar el estado del pedido.");
                         requestAnimationFrame(() => window.print());
                     }}><Icon name="print"/> Imprimir comprobante</button>
                 </div>

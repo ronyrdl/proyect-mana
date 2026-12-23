@@ -41,4 +41,15 @@ function summary(db, shift) {
     return { ...shift, ...audit, efectivo, transferencia, pedidos, gastos, esperado, movimientos, pendientes };
 }
 
-module.exports = { current, requireShift, assignPayment, summary };
+function prepareStatements(db) {
+    return {
+        closed: db.prepare("SELECT * FROM cajas WHERE restaurante_id=? AND id=? AND cierre IS NOT NULL"),
+        open: db.prepare("INSERT INTO cajas(restaurante_id,abre,base) VALUES(?,?,?)"),
+        previous: db.prepare("SELECT * FROM gastos_caja WHERE caja_id=? AND clave=?"),
+        addExpense: db.prepare("INSERT INTO gastos_caja(caja_id,valor,concepto,usuario,clave) VALUES(?,?,?,?,?)"),
+        close: db.prepare(`UPDATE cajas SET cierre=CURRENT_TIMESTAMP,cierra=?,contado=?,esperado=?,
+                efectivo=?,transferencia=?,gastos=?,pedidos=?,observacion=? WHERE id=? AND restaurante_id=? AND cierre IS NULL`)
+    };
+}
+
+module.exports = { prepareStatements, current, requireShift, assignPayment, summary };

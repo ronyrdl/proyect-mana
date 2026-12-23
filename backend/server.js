@@ -7,7 +7,10 @@ async function start(config = readConfig()) {
     const storage = await openDatabase(config);
     let server;
     try {
-        server = createServer(createApp(storage, config));
+        const app = createApp(storage, config);
+        server = createServer(app);
+        server.on("shutdown", app.locals.closeStreams);
+        if (app.locals.stopMonitoring) server.once("close", app.locals.stopMonitoring);
     } catch (error) {
         await storage.orm.close(true);
         throw error;
@@ -30,7 +33,10 @@ async function start(config = readConfig()) {
 
 if (require.main === module) {
     start().then(server => {
-        for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close());
+        for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => {
+            server.close();
+            server.emit("shutdown");
+        });
     }).catch(error => {
         console.error(error.message);
         process.exitCode = 1;

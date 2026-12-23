@@ -5,7 +5,8 @@ const { RequestContext } = require("@mikro-orm/core");
 const { registerManagement } = require("./features/restaurants/routes");
 const path = require("node:path");
 const express = require("express");
-const { createAuth, limitAttempts } = require("./features/auth/routes");
+const { limitAttempts } = require("./shared/security/limits");
+const { createAuth } = require("./features/auth/routes");
 const { registerCatalog } = require("./features/catalog/routes");
 const { registerOrders } = require("./features/orders/routes");
 const { registerReports } = require("./features/reports/routes");
@@ -25,6 +26,7 @@ const oldCategories = {
 
 function createApp({ db, orm }, config) {
     const app = express();
+    if (config.monitor) require("./shared/observability").monitor(app);
     // Compose expone solo Caddy y mantiene el puerto de Express en la red interna.
     if (config.behindCaddy) app.set("trust proxy", 1);
     app.disable("x-powered-by");
@@ -65,6 +67,7 @@ function createApp({ db, orm }, config) {
     router.get("/verificar", (req, res) => res.json({ mensaje: "Sesión válida", admin: req.admin }));
     router.post("/clave", auth.change);
     registerManagement(router, db, orm.em);
+    app.locals.closeStreams = require("./features/orders/events").registerEvents(router);
     registerCatalog(router, db, orm.em);
     registerBranding(router, db);
     const protect = [limitAttempts(15, tenMinutes), auth.requirePin];

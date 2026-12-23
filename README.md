@@ -29,18 +29,32 @@ Los directorios `backend/features` y `frontend/features` utilizan los mismos mó
 | `catalog` | Alta del menú, categorías, precios y disponibilidad |
 | `orders` | Carrito, pedidos, cobros y comprobantes |
 | `reports` | Resumen diario, estadísticas y ventas |
+| `cash` | Turnos de caja, gastos y arqueo |
+| `audit` | Pedidos eliminados y responsables |
+| `promotions` | Combos y disponibilidad por fecha |
+| `branding` | Personalización del restaurante |
 
 El punto de entrada de React es `frontend/app/main.jsx`. Los estilos se importan en orden desde `frontend/app/styles.css`. Los componentes y utilidades comunes están en `frontend/shared`.
 
 El cliente HTTP de `frontend/shared/api/httpClient.mjs` gestiona el prefijo `/api/v1`, el token de sesión, los errores y las claves de idempotencia. Cada módulo define sus operaciones en `frontend/features/<módulo>/services/`. Registra los servicios nuevos en `frontend/app/services.mjs` para acceder a ellos desde React mediante `useApp().services`.
 
-Para leer datos, pasa una función estable a `useResource`, por ejemplo `useResource(services.orders.summary, 5000)`. El segundo argumento indica el intervalo de actualización en milisegundos. Las consultas reciben una señal de cancelación. Para consultas con parámetros utiliza un hook como `useCashDetail`. Al reintentar un pedido o gasto, conserva la clave de la operación original.
+Para leer datos, pasa una función estable a `useResource`, por ejemplo `useResource(services.orders.tables)`. El segundo argumento indica el intervalo de actualización en milisegundos. Las consultas reciben una señal de cancelación. Para consultas con parámetros utiliza un hook como `useCashDetail`. Al reintentar un pedido o gasto, conserva la clave de la operación original.
 
 Express monta las rutas en `backend/app.js`. Cada petición usa su propio contexto MikroORM. El restaurante se obtiene de la sesión validada. Cada consulta de negocio debe incluir ese ámbito, directamente o por medio de su categoría o pedido. El contexto por sí solo no filtra restaurantes.
 
 `backend/infrastructure/database` inicializa MikroORM y ejecuta las migraciones existentes sobre SQLite. Las entidades de usuarios, restaurantes, productos y categorías cubren las consultas del ORM. Los repositorios de pedidos y reportes usan SQL preparado en la misma conexión. Las transacciones nativas deben ser síncronas. No uses generación automática del esquema con estas entidades parciales.
 
 El despliegue actual usa un proceso con un volumen persistente. Antes de añadir réplicas, evalúa la concurrencia de escritura, migra el SQL específico de SQLite y comparte los límites de intentos entre procesos.
+
+Las rutas traducen las peticiones HTTP a operaciones del servicio. Los repositorios contienen las sentencias preparadas y el acceso a MikroORM. Pedidos separa además las lecturas en `queries.js` y los avisos por restaurante en `events.js`. Los permisos de los empleados se comprueban en `backend/shared/access.js` y en las consultas de pedidos.
+
+### Operación y mediciones
+
+- `npm run test:load` crea una base desechable, levanta Express en localhost y simula cinco restaurantes, diez clientes y 200 peticiones mixtas. Compara el tamaño y el tiempo de una página con la respuesta completa. No es una estimación de capacidad de producción.
+- `npm run backup:check -- /ruta/copia.db.gz` descomprime en una carpeta temporal, verifica integridad y relaciones y cuenta los registros. Para una copia de OneDrive, en el equipo con la clave privada usa `gpg --decrypt copia.db.gz.gpg | node scripts/verify-backup.js -`. Elimina la copia temporal al terminar. Esta comprobación requiere Node con el módulo SQLite integrado.
+- Antes de actualizar, respalda la base. Al iniciar, el servidor aplica en una transacción las migraciones pendientes de `backend/infrastructure/database/migrations.js`. La primera adopta el esquema anterior y la segunda agrega índices. Añade nuevas versiones al final sin renumerar las publicadas. Si falla la migración se deshacen los cambios de esa transacción.
+- En producción, Pino registra métricas de memoria, latencia del bucle de eventos, peticiones lentas y errores. Consulta `docker compose logs --since 10m app`. En desarrollo activa `MOKE_METRICS=1`. El registro HTTP usa plantillas de rutas e identificadores de solicitud y omite los cuerpos, tokens y filtros.
+- Pedidos recibe avisos SSE autenticados con el mismo token de la API. El canal se renueva cada dos minutos y admite hasta 64 conexiones por restaurante. Si no conecta, la vista vuelve a consultar cada cinco segundos. Las notificaciones y límites viven en un proceso. Antes de replicarlo hay que compartir ambos y revisar la concurrencia de la base.
 
 ## Administrar Moke
 
@@ -71,6 +85,8 @@ Para desplegar, usa una base operativa independiente de la demo, credenciales pr
 
 ## API
 
+El [contrato OpenAPI de consultas](docs/openapi.yaml) describe los filtros y cursores. En las vistas paginadas, envía `next` como `before` con los mismos filtros hasta recibir `null`. Reinicia la paginación al cambiar los filtros.
+
 El prefijo es `/api/v1`. Las rutas operativas heredadas también están disponibles desde la raíz. Excepto el login y el chequeo de salud, todas las rutas requieren `Authorization: Bearer <token>`.
 
 | Método | Ruta | Función |
@@ -95,6 +111,11 @@ El prefijo es `/api/v1`. Las rutas operativas heredadas también están disponib
 | POST | `/productos` | Añade un producto con `categoria_id`, `nombre`, `precio` y `descripcion` opcional |
 | PUT | `/productos/:id` | Actualiza nombre, precio y descripción sin cambiar la disponibilidad |
 | PUT | `/productos/:id/estado` | Cambia `activo` usando 0 o 1 |
+| GET | `/pedidos/lista` | Devuelve 30 pedidos por página con búsqueda, método y filtro de pendientes |
+| GET | `/pedidos/detalle/:numero` | Obtiene el comprobante de un pedido autorizado |
+| GET | `/pedidos/mesas` | Consulta las mesas abiertas |
+| GET | `/pedidos/eventos` | Avisa de cambios en pedidos y caja sin enviar datos del cliente |
+| GET | `/ventas` | Resumen, página o impresión de ventas para hoy, semana o historial |
 | GET | `/pedidos` | Lista líneas de pedidos |
 | GET | `/pedidos/resumen` | Agrupa líneas por pedido y calcula su total |
 | POST | `/pedidos` | Crea un domicilio o agrega consumos a la cuenta abierta de una mesa |

@@ -23,7 +23,8 @@ function handleError(error, req, res, next) {
     if (error.status >= 400 && error.status < 500) {
         return res.status(error.status).json({ mensaje: "La solicitud no se pudo procesar." });
     }
-    console.error(error);
+    if (req.log) req.log.error({ type: error.name, code: error.code }, "Unhandled error");
+    else console.error(error);
     res.status(500).json({ mensaje: "Ocurrió un error en el servidor." });
 }
 

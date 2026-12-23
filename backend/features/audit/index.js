@@ -1,3 +1,4 @@
+const { auditReport } = require("./queries");
 const { HttpError } = require("../../shared/http");
 
 function migrateAudit(db) {
@@ -45,9 +46,7 @@ function archive(db, req, number = null) {
 
 function registerAudit(router, db) {
     router.get("/auditoria", (req, res) => {
-        const rows = db.prepare(`SELECT * FROM pedidos_eliminados WHERE restaurante_id=?
-            ORDER BY fecha DESC,id DESC`).all(req.localId);
-        res.json(rows.map(({ detalle, ...row }) => ({ ...row, ...JSON.parse(detalle) })));
+        res.json(auditReport(db, req.localId, req.query));
     });
 }
 

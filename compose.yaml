@@ -1,6 +1,11 @@
 services:
   app:
     build: .
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
     environment:
       MOKE_BEHIND_CADDY: "1"

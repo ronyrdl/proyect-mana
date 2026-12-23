@@ -1,10 +1,10 @@
-import { useCash } from "../cash/hooks/useCash.js";
-import { useResource } from "../../shared/hooks/useResource.js";
+import { useCashStatus } from "../cash/hooks/useCash.js";
+import { useOrderPage } from "./useOrderPage.js";
 import { CashDetail, CashTender, changeDue } from "./CashTender.jsx";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { navigate, useApp } from "../../shared/state.jsx";
-import { ProductCategory, Badge, destination, Empty, Heading, Icon, Modal, money, normalize, PaymentOptions, Resource, Search, subDestination, timestamp } from "../../shared/ui.jsx";
+import { ProductCategory, Badge, destination, Empty, Heading, Icon, Modal, money, PaymentOptions, Resource, Search, subDestination, timestamp } from "../../shared/ui.jsx";
 
 export function OrderAction({ action, order, onClose, onDone }) {
     const { services, notify, admin } = useApp();
@@ -82,12 +82,12 @@ export function RecentOrders({ orders }) {
 }
 
 export function Orders({ selected }) {
-    const { services, setDraft, admin } = useApp();
-    const resource = useResource(services.orders.summary, 5000);
-    const cash = useCash();
+    const { setDraft, admin } = useApp();
+    const cash = useCashStatus();
     const closed = cash.data?.actual === null;
-    const [query, setQuery] = useState("");
+    const [query, setQuery] = useState(selected ? "#" + selected : "");
     const [payment, setPayment] = useState("");
+    const { resource, pages, setPages } = useOrderPage(query, payment, cash.reload);
     const [open, setOpen] = useState(Number(selected) || null);
     const [action, setAction] = useState(null);
     const manager = admin.rol === "admin";
@@ -96,14 +96,14 @@ export function Orders({ selected }) {
         {closed && <a className="btn" href="#caja">Abrir caja para cobrar o registrar pedidos →</a>}
         <div className="toolbar">
             <Search label="Número, mesa o cliente" value={query} onChange={setQuery}/>
-            <select aria-label="Método de pago" value={payment} onChange={event => setPayment(event.target.value)}>
-                <option value="">Todos los métodos</option><option>Efectivo</option><option>Transferencia</option>
+            <select aria-label="Estado o método de pago" value={payment} onChange={event => { setPages([]); setPayment(event.target.value); }}>
+                <option value="">Todos los pedidos</option><option value="pending">Por cobrar</option><option>Efectivo</option><option>Transferencia</option>
             </select>
         </div>
-        <Resource {...resource}>{orders => {
-            const matches = orders.filter(order => (!payment || order.metodo_pago === payment) &&
-                normalize(`#${order.numero_pedido} ${destination(order)} ${subDestination(order)}`).includes(normalize(query.trim())));
-            return matches.length ? <div className="orders-panel panel">
+        <Resource {...resource}>{({ data: matches, next }) => {
+            return <>
+                {pages.length > 0 && <button className="btn small" onClick={() => setPages(pages.slice(0, -1))}>← Anterior</button>}
+                {matches.length ? <div className="orders-panel panel">
                 <div className="order-grid order-labels" aria-hidden="true"><span>Pedido</span><span>Cliente / Destino</span><span>Estado</span><span>Pago</span><span>Total</span></div>
                 {matches.map(order => {
                     const expanded = open === order.numero_pedido;
@@ -129,7 +129,9 @@ export function Orders({ selected }) {
                         </motion.div>}
                     </section>;
                 })}
-            </div> : <Empty>No hay pedidos que coincidan.</Empty>;
+            </div> : <Empty>No hay pedidos que coincidan.</Empty>}
+                {next && <button className="btn small" onClick={() => setPages([...pages, next])}>Siguiente →</button>}
+            </>;
         }}</Resource>
         {action && <OrderAction {...action} onClose={() => setAction(null)} onDone={resource.reload}/>}
     </>;

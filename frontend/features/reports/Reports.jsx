@@ -1,60 +1,14 @@
 import { useResource } from "../../shared/hooks/useResource.js";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { OrderAction, RecentOrders } from "../orders/Orders.jsx";
 import { useApp } from "../../shared/state.jsx";
-import { destination, Heading, Icon, money, Resource, sqlDate, timeZone, units } from "../../shared/ui.jsx";
+import { destination, Heading, Icon, money, Resource, timeZone } from "../../shared/ui.jsx";
 
-const days = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
 const hours = new Intl.DateTimeFormat("es-CO", { timeZone, hour: "2-digit", hourCycle: "h23" });
-const weekday = new Intl.DateTimeFormat("es-CO", { timeZone: "UTC", weekday: "short" });
 const dateLabel = new Intl.DateTimeFormat("es-CO", { timeZone, weekday: "long", day: "numeric", month: "long" });
-const todayKey = () => days.format(new Date());
-const paymentDate = order => sqlDate(order.fecha_pago || order.fecha);
 const cash = "Efectivo";
 const transfer = "Transferencia";
-
-function report(orders, period) {
-    const today = todayKey();
-    const date = new Date(today + "T00:00:00Z");
-    const weekStart = new Date(date);
-    weekStart.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-    const week = Array.from({ length: 7 }, (_, index) => new Date(weekStart.getTime() + index * 86_400_000));
-    const weekKeys = week.map(day => day.toISOString().slice(0, 10));
-    const paid = orders.filter(order => {
-        if (order.estado_pago !== "pagado") return false;
-        if (period === "all") return true;
-        const paidAt = paymentDate(order);
-        if (!Number.isFinite(paidAt.getTime())) return false;
-        const key = days.format(paidAt);
-        return period === "week" ? weekKeys.includes(key) : key === today;
-    });
-    const chart = period === "week" ? week.map(day => ({ label: weekday.format(day), total: 0 })) :
-        Array.from({ length: 24 }, (_, label) => ({ label, total: 0 }));
-    const payments = { [cash]: 0, [transfer]: 0 };
-    const products = new Map();
-    const categories = new Map();
-    let unitCount = 0;
-    for (const order of paid) {
-        payments[order.metodo_pago] += Math.round(order.total * 100);
-        if (period !== "all") {
-            const date = paymentDate(order);
-            const index = period === "week" ? weekKeys.indexOf(days.format(date)) : Number(hours.format(date));
-            chart[index].total += Math.round(order.total * 100);
-        }
-        unitCount += units(order.items);
-        for (const item of order.items) {
-            const productName = item.producto || "Producto archivado";
-            const categoryName = item.categoria || "Sin categoría";
-            const productLabel = productName + " · " + categoryName;
-            products.set(productLabel, (products.get(productLabel) || 0) + item.cantidad);
-            categories.set(categoryName, (categories.get(categoryName) || 0) + item.cantidad);
-        }
-    }
-    const ranked = values => [...values].sort((a, b) => b[1] - a[1]);
-    const total = (payments[cash] + payments[transfer]) / 100;
-    return { paid, chart, unitCount, total, cash: payments[cash] / 100, transfer: payments[transfer] / 100, products: ranked(products), categories: ranked(categories) };
-}
 
 function Bars({ data, mini = false }) {
     const shown = mini ? data.reduce((groups, item, index) => {
@@ -78,20 +32,25 @@ function Tile({ label, value, detail }) {
 
 export function Home() {
     const { services, admin } = useApp();
-    const resource = useResource(services.orders.summary);
+    const load = useCallback(async signal => {
+        const [summary, recent] = await Promise.all([
+            services.reports.summary("today", signal), services.orders.page({ limit: 4 }, signal)
+        ]);
+        return { summary, orders: recent.data };
+    }, [services]);
+    const resource = useResource(load);
     const hour = Number(hours.format(new Date()));
     const greeting = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
     return <>
         <Heading label={dateLabel.format(new Date())} title={`${greeting}, ${admin.nombre}`}>
             <a className="btn primary" href="#nuevo"><Icon name="plus"/> Nuevo pedido</a>
         </Heading>
-        <Resource {...resource}>{orders => {
-            const summary = report(orders, "today");
+        <Resource {...resource}>{({ orders, summary }) => {
             return <>
                 <section className="highlight home-highlight"><div><p className="eyebrow">Ventas de hoy</p>
                     <strong>{money(summary.total)}</strong><p className="muted">Total cobrado</p></div><Bars data={summary.chart} mini/></section>
                 <div className="metric-grid">
-                    <Tile label="Pedidos" value={summary.paid.length} detail="Cobrados hoy"/>
+                    <Tile label="Pedidos" value={summary.count} detail="Cobrados hoy"/>
                     <Tile label="Unidades" value={summary.unitCount} detail="Vendidas hoy"/>
                     <Tile label={cash} value={money(summary.cash)}/>
                     <Tile label={transfer} value={money(summary.transfer)}/>
@@ -143,28 +102,51 @@ function SalesReport({ orders, title }) {
 }
 
 export function Sales({ statistics = false }) {
-    const { services } = useApp();
-    const resource = useResource(services.orders.summary);
+    const { services, notify } = useApp();
     const [period, setPeriod] = useState("today");
     const [method, setMethod] = useState("");
     const [action, setAction] = useState(false);
+    const [pages, setPages] = useState([]);
+    const [printing, setPrinting] = useState(false);
+    const [printRows, setPrintRows] = useState(null);
+    const before = pages.at(-1);
+    const totals = useCallback(signal => services.reports.summary(period, signal), [services, period]);
+    const page = useCallback(signal => services.reports.page(period, method, before, signal),
+        [services, period, method, before]);
+    const resource = useResource(totals);
+    const sales = useResource(statistics ? null : page);
+    async function print() {
+        setPrinting(true);
+        try {
+            const { rows } = await services.reports.print(period, method);
+            if (!rows.length) throw new Error("No hay ventas para imprimir.");
+            setPrintRows(rows);
+        } catch (error) {
+            setPrinting(false);
+            notify(error.message);
+        }
+    }
+    useEffect(() => {
+        if (!printRows) return;
+        window.print();
+        setPrintRows(null);
+        setPrinting(false);
+    }, [printRows]);
     const periodLabel = { today: "Ventas de hoy", week: "Ventas de esta semana", all: "Historial de ventas" }[period];
     return <>
-        <Resource {...resource}>{orders => {
-            const summary = report(orders, period);
-            const filtered = summary.paid.filter(order => !method || order.metodo_pago === method);
+        <Resource {...resource}>{summary => {
             const [topProduct, topProductUnits] = summary.products[0] || ["Sin ventas", 0];
             const [topCategory, topCategoryUnits] = summary.categories[0] || ["Sin ventas", 0];
             return <>
                 <Heading label="Cierre y análisis" title={statistics ? "Estadísticas" : periodLabel}>
                     <div className="actions">{statistics ? <a className="btn" href="#ventas">Volver a ventas</a> :
-                        <><a className="btn" href="#estadisticas">Estadísticas</a><button className="btn primary" disabled={!filtered.length} onClick={() => window.print()}><Icon name="print"/> Imprimir / Guardar PDF</button></>}</div>
+                        <><a className="btn" href="#estadisticas">Estadísticas</a><button className="btn primary" disabled={printing || !sales.data?.rows.length} onClick={print}><Icon name="print"/> Imprimir / Guardar PDF</button></>}</div>
                 </Heading>
                 <section className="highlight sales-highlight">
                     <p className="eyebrow">Total cobrado</p><strong>{money(summary.total)}</strong>
                     <div className="sales-summary">
                         <div><b>{money(summary.cash)}</b><small>Efectivo</small></div><div><b>{money(summary.transfer)}</b><small>Transferencia</small></div>
-                        <select value={period} aria-label="Periodo de ventas" onChange={event => setPeriod(event.target.value)}>
+                        <select value={period} aria-label="Periodo de ventas" disabled={printing} onChange={event => { setPeriod(event.target.value); setPages([]); }}>
                             <option value="today">Hoy</option><option value="week">Esta semana</option><option value="all">Historial</option>
                         </select>
                     </div>
@@ -174,7 +156,7 @@ export function Sales({ statistics = false }) {
                     <Distribution summary={summary}/>
                 </div>
                 <div className="metric-grid">
-                    <Tile label="Pedidos" value={summary.paid.length} detail={summary.paid.length ? "Ticket promedio · " + money(summary.total / summary.paid.length) : "Sin pedidos cobrados"}/>
+                    <Tile label="Pedidos" value={summary.count} detail={summary.count ? "Ticket promedio · " + money(summary.total / summary.count) : "Sin pedidos cobrados"}/>
                     <Tile label="Unidades" value={summary.unitCount}/>
                     <Tile label="Más vendido" value={topProduct} detail={topProductUnits ? `${topProductUnits} unidades` : ""}/>
                     <Tile label="Categoría líder" value={topCategory} detail={topCategoryUnits ? `${topCategoryUnits} unidades` : ""}/>
@@ -184,16 +166,22 @@ export function Sales({ statistics = false }) {
                         <meter min={0} max={topCategoryUnits} value={count} aria-label={name}/></li>)}</ul> : <p className="muted">Aún no hay ventas cobradas en este periodo.</p>}
                 </section>}
                 {!statistics && <section className="panel recent">
-                    <div className="heading compact"><h2>Pedidos cobrados</h2><select value={method} aria-label="Método de pago" onChange={event => setMethod(event.target.value)}>
+                    <div className="heading compact"><h2>Pedidos cobrados</h2><select value={method} aria-label="Método de pago" disabled={printing} onChange={event => { setMethod(event.target.value); setPages([]); }}>
                         <option value="">Todos los métodos</option><option>Efectivo</option><option>Transferencia</option>
                     </select></div>
-                    {filtered.length ? filtered.map(order => <a className="sales-row" key={order.numero_pedido} href={`#comprobante/${order.numero_pedido}`}>
+                    <Resource {...sales}>{({ rows, next }) => <>
+                    {rows.length ? rows.map(order => <a className="sales-row" key={order.numero_pedido} href={`#comprobante/${order.numero_pedido}`}>
                         <span>#{order.numero_pedido}</span><span>{destination(order)}</span><span>{order.metodo_pago}</span><strong>{money(order.total)}</strong></a>) : <p className="muted">No hay ventas para este filtro.</p>}
-                    <button className="btn danger small" disabled={!orders.length} onClick={() => setAction(true)}>Eliminar historial</button>
+                    <div className="actions">
+                        {pages.length > 0 && <button className="btn small" onClick={() => setPages(pages.slice(0,-1))}>← Anterior</button>}
+                        {next && <button className="btn small" onClick={() => setPages([...pages, next])}>Siguiente →</button>}
+                    </div>
+                    </>}</Resource>
+                    <button className="btn danger small" disabled={printing || !summary.count} onClick={() => setAction(true)}>Eliminar historial</button>
                 </section>}
-                <SalesReport orders={filtered} title={periodLabel}/>
+                {printRows && <SalesReport orders={printRows} title={periodLabel}/>}
             </>;
         }}</Resource>
-        {action && <OrderAction action="delete" onClose={() => setAction(false)} onDone={resource.reload}/>}
+        {action && <OrderAction action="delete" onClose={() => setAction(false)} onDone={() => { setPages([]); resource.reload(); sales.reload(); }}/>}
     </>;
 }

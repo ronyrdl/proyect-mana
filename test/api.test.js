@@ -316,6 +316,8 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await post("/productos", { categoria_id: menu[0].categoria_id, nombre: "Ajeno", precio: 1 })).status, 404);
     assert.equal((await order(menu[0].id)).status, 409);
     assert.equal((await post("/pedidos/" + number + "/cobrar", { metodo_transferencia: 0 })).status, 404);
+    assert.equal((await request("/api/v1/pedidos/detalle/" + number)).status, 404);
+    assert.ok(!(await request("/api/v1/pedidos/lista")).data.data.some(row => row.numero_pedido === number));
     assert.notEqual((await order((await request("/menu")).data[0].id)).data.numero_pedido, number);
     setToken(ana);
     assert.equal((await put(toggle, { activo: 1 })).status, 200);
@@ -323,6 +325,7 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await post("/pedidos/" + number + "/cobrar", { metodo_transferencia: 0 })).status, 200);
     assert.equal((await request("/api/v1/caja")).data.actual.esperado, 400000);
     assert.equal((await request("/estadisticas_dia")).data.total_ventas, 3500);
+    assert.equal((await request("/api/v1/ventas?period=all")).data.total, 3500);
     const remove = pin => request("/pedidos/eliminar_todos", { method: "DELETE", body: { pin, motivo: "Duplicado" } });
     assert.equal((await remove("048239")).status, 403);
     assert.equal((await request("/pedidos/resumen")).data.length, 1);
@@ -339,6 +342,10 @@ test("alta, menú propio, aislamiento, disponibilidad y revocación de sesiones"
     assert.equal((await remove("582096")).status, 200);
     setToken(ana);
     const [entry] = (await request("/api/v1/auditoria")).data;
+    const auditPage = await request("/api/v1/auditoria?limit=1&user=luis");
+    assert.equal(auditPage.data.count, 1);
+    assert.deepEqual(auditPage.data.rows, [entry]);
+    assert.equal((await request("/api/v1/auditoria?date=invalida")).status, 400);
     assert.equal(entry.usuario, "luis");
     assert.equal(entry.administrador_id, second.data.id);
     assert.equal(entry.masivo, 1);
@@ -378,6 +385,7 @@ test("la migración conserva el catálogo y los pedidos al reiniciar", async t =
     const snapshot = connection => ["usuarios", "categorias", "productos", "ordenes", "orden_items"].map(table =>
         connection.prepare("SELECT * FROM " + table + " ORDER BY rowid").all());
     const saved = snapshot(db);
+    assert.deepEqual(db.prepare("SELECT version FROM moke_migrations ORDER BY version").all().map(r => r.version), [1, 2]);
     const reopened = await openDatabase(config);
     try {
         assert.deepEqual(snapshot(reopened.db), saved);
@@ -489,6 +497,9 @@ test("caja por turno, gastos, arqueo y cobros posteriores al cierre", async t =>
     assert.equal((await current()).efectivo, product.precio * 100);
     const history = (await request("/api/v1/caja/historial")).data;
     assert.equal(history[0].esperado, shift.esperado);
+    const page = (await request("/api/v1/caja/historial?limit=1")).data;
+    assert.equal(page.rows[0].id, id);
+    assert.equal(page.next, null);
     assert.equal((await request("/api/v1/caja/historial/" + id)).data.movimientos.length, 1);
     const next = await current();
     const note = "Sobra un peso";
@@ -532,7 +543,7 @@ test("empleado cobra, elimina con PIN, registra gastos y cierra sin acceder al h
     assert.equal((await request("/api/v1/promociones/1", { method: "DELETE" })).status, 403);
     assert.equal((await request("/api/v1/personalizacion")).status, 200);
     assert.equal((await request("/api/v1/personalizacion", { method: "PUT", body: {} })).status, 403);
-    for (const path of ["/auditoria", "/estadisticas_dia", "/caja/historial", "/caja/historial/1",
+    for (const path of ["/auditoria", "/ventas", "/ventas?view=print", "/estadisticas_dia", "/caja/historial", "/caja/historial/1",
         "/pedidos", "/usuarios", "/super/restaurantes", "/categorias"]) {
         assert.equal((await request("/api/v1" + path)).status, 403, path);
     }
@@ -540,6 +551,7 @@ test("empleado cobra, elimina con PIN, registra gastos y cierra sin acceder al h
     assert.equal((await post("/caja/abrir", { base: 50000 })).status, 201);
     const shift = (await request("/api/v1/caja")).data.actual;
     assert.deepEqual(Object.keys(shift).sort(), ["apertura", "id", "revision"]);
+    assert.deepEqual((await request("/api/v1/caja?status=1")).data, { actual: { id: shift.id } });
     const expense = () => request("/api/v1/caja/" + shift.id + "/gastos", {
         method: "POST", body: { concepto: "Hielo", valor: 20000 }, key: "hielo-luz"
     });
@@ -583,6 +595,8 @@ test("empleado cobra, elimina con PIN, registra gastos y cierra sin acceder al h
     const close = revision => post("/caja/" + shift.id + "/cerrar", { revision, contado: 50000, pin });
     assert.equal((await close(shift.revision)).status, 409);
     assert.equal((await close((await request("/api/v1/caja")).data.actual.revision)).status, 200);
+    assert.equal((await request("/api/v1/pedidos/detalle/" + number)).status, 404);
+    assert.ok(!(await request("/api/v1/pedidos/lista")).data.data.some(o => o.numero_pedido === number));
     assert.ok(!(await request("/pedidos/resumen")).data.some(o => o.numero_pedido === number));
     assert.equal((await pay()).status, 404);
     assert.equal((await remove(number, pin, "Prueba")).status, 404);
@@ -754,4 +768,73 @@ test("los servicios del frontend conservan la sesión y las claves de reintento 
     token = "expired";
     await assert.rejects(services.orders.summary(), { status: 401 });
     assert.equal(expired, 1);
+});
+
+test("las páginas, los cobros y el informe impreso conservan totales y separan métodos", async t => {
+    const { request, setToken } = await setup(t);
+    const post = (path, body) => request("/api/v1" + path, { method: "POST", body });
+    const get = async path => {
+        const response = await request("/api/v1" + path);
+        assert.equal(response.status, 200, path);
+        return response.data;
+    };
+    setToken((await post("/login", { usuario: "ronaldo", contraseña: "mana123" })).data.token);
+    await post("/restaurante/pin", { pin: "048239" });
+    await post("/caja/abrir", { base: 0 });
+    const [product] = await get("/menu");
+    const items = [{ producto_id: product.id, cantidad: 1 }];
+    const previous = await get("/ventas?period=all");
+    const orders = await Promise.all(Array.from({ length: 32 }, (_, i) => post("/pedidos", {
+        tipo: "domicilio", cliente: "Ángela " + i, telefono: "3001234567", direccion: "Calle 3",
+        costo_domicilio: 3000, metodo_transferencia: 1, pago_confirmado: true, items
+    })));
+    assert.ok(orders.every(o => o.status === 201));
+    const { data: table } = await post("/pedidos", { tipo: "mesa", mesa: 443, items });
+    assert.ok((await get("/pedidos/mesas")).some(row => row.mesa === 443));
+    assert.ok((await get("/pedidos/lista?pending=1")).data.every(o => o.estado_pago !== "pagado"));
+    const collect = () => post("/pedidos/" + table.numero_pedido + "/cobrar", { metodo_transferencia: 0 });
+    assert.ok((await Promise.all([collect(), collect()])).every(r => r.status === 200));
+    const page = await get("/pedidos/lista?q=angela&method=Transferencia");
+    const next = await get("/pedidos/lista?q=angela&before=" + page.next);
+    assert.equal(page.data.length, 30);
+    assert.equal(next.data.length, 2);
+    assert.equal(new Set([...page.data, ...next.data].map(o => o.numero_pedido)).size, 32);
+    assert.deepEqual(await get("/pedidos/detalle/" + page.next), page.data.at(-1));
+    for (const path of ["/pedidos/lista?limit=101", "/pedidos/lista?before=-5", "/ventas?period=other"])
+        assert.equal((await request("/api/v1" + path)).status, 400);
+    const current = await get("/ventas?period=all");
+    assert.equal(current.count - previous.count, 33);
+    assert.equal(current.cash - previous.cash, product.precio);
+    assert.equal(current.transfer - previous.transfer, 32 * (product.precio + 3000));
+    assert.equal(current.unitCount - previous.unitCount, 33);
+    const print = await get("/ventas?period=all&view=print");
+    const first = await get("/ventas?period=all&view=page");
+    const second = await get("/ventas?period=all&view=page&before=" + first.next);
+    assert.deepEqual([...first.rows, ...second.rows], print.rows);
+    assert.equal(print.rows.reduce((sum, row) => sum + row.total, 0), current.total);
+    for (const period of ["today", "week"]) {
+        const report = await get("/ventas?period=" + period);
+        assert.equal(report.chart.reduce((sum, point) => sum + point.total, 0), report.total * 100);
+    }
+});
+
+test("los límites de día y semana corresponden a Colombia", () => {
+    const { range } = require("../backend/features/reports/sales");
+    const monday = Date.parse("2026-12-21T05:00:00Z");
+    assert.deepEqual(range("week", monday), ["2026-12-21 05:00:00", "2026-12-28 05:00:00"]);
+    assert.deepEqual(range("today", monday - 1), ["2026-12-20 05:00:00", "2026-12-21 05:00:00"]);
+});
+
+test("verifica una copia comprimida sin modificar la base y rechaza copias dañadas", async t => {
+    const { db, config } = await setup(t);
+    const { verifyBackup } = require("../scripts/verify-backup");
+    const { gzipSync } = require("node:zlib");
+    const { readFileSync, writeFileSync } = require("node:fs");
+    const copy = config.dbPath + ".backup";
+    db.prepare("VACUUM INTO ?").run(copy);
+    const data = gzipSync(readFileSync(copy));
+    writeFileSync(copy + ".gz", data);
+    assert.equal((await verifyBackup(copy + ".gz")).pedidos, db.prepare("SELECT count(*) n FROM ordenes").get().n);
+    writeFileSync(copy + ".gz", data.subarray(0, data.length - 10));
+    await assert.rejects(verifyBackup(copy + ".gz"));
 });

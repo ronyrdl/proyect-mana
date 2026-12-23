@@ -32,4 +32,19 @@ function resetPassword(em, id, hash) {
     });
 }
 
-module.exports = { listRestaurants, listUsers, resetPassword };
+function prepareStatements(db) {
+    return {
+        userExists: db.prepare("SELECT 1 FROM usuarios WHERE usuario=?"),
+        addRestaurant: db.prepare("INSERT OR IGNORE INTO restaurantes(nombre) VALUES(?)"),
+        findRestaurant: db.prepare("SELECT 1 FROM restaurantes WHERE id=?"),
+        addUser: db.prepare(`INSERT INTO usuarios(nombre,apellido,usuario,contraseña,restaurante_id,temporal,perfil)
+                VALUES(?,'',?,?,?,1,?)`),
+        user: db.prepare("SELECT * FROM usuarios WHERE id=? AND rol='admin'"),
+        otherManager: db.prepare("SELECT 1 FROM usuarios WHERE restaurante_id=? AND perfil='admin' AND id<>?"),
+        role: db.prepare("UPDATE usuarios SET perfil=?, version=version+1 WHERE id=?"),
+        status: db.prepare("UPDATE restaurantes SET activo=? WHERE id=?"),
+        revoke: db.prepare("UPDATE usuarios SET version=version+1 WHERE restaurante_id=?")
+    };
+}
+
+module.exports = { prepareStatements, listRestaurants, listUsers, resetPassword };

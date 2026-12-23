@@ -1,4 +1,4 @@
-import { useCash } from "../cash/hooks/useCash.js";
+import { useCashStatus } from "../cash/hooks/useCash.js";
 import { useResource } from "../../shared/hooks/useResource.js";
 import { CashDetail, CashTender, changeDue } from "./CashTender.jsx";
 import { MoneyInput } from "../../shared/MoneyInput.jsx";
@@ -17,11 +17,11 @@ export function Checkout() {
     const [cashTender, setCashTender] = useState("");
     const [error, setError] = useState("");
     const [result, setResult] = useState(null);
-    const cash = useCash();
+    const cash = useCashStatus();
     const closed = cash.data?.actual === null;
     const menu = useResource(services.catalog.available);
     useEffect(() => { if (menu.data) syncCart(menu.data); }, [menu.data, syncCart]);
-    const orders = useResource(services.orders.summary);
+    const orders = useResource(services.orders.tables);
     const unavailable = menu.data && cart.some(item => !menu.data.some(p => p.id === item.id && p.activa));
     const details = { ...emptyDraft, ...draft };
     const table = details.tipo === "mesa";

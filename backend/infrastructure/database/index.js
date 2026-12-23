@@ -2,7 +2,8 @@ const { migratePromotions } = require("../../features/promotions");
 const { migrateBranding } = require("../../features/branding");
 const { migrateAudit } = require("../../features/audit");
 const { Shift, migrateCash } = require("../../features/cash/schema");
-const { migrateTenancy } = require("./tenancy");
+const { migrate } = require("./migrations");
+const { migrateTenancy, ensureOwner } = require("./tenancy");
 const { MikroORM } = require("@mikro-orm/sqlite");
 const { User } = require("../../features/auth/User");
 const { Restaurant } = require("../../features/restaurants/Restaurant");
@@ -84,6 +85,74 @@ function migrateOrders(db) {
     `);
 }
 
+function initializeSchema(db) {
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS categorias (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL UNIQUE,
+            activa INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS productos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL,
+            precio REAL NOT NULL,
+            descripcion TEXT,
+            categoria_id INTEGER NOT NULL REFERENCES categorias(id)
+                ON DELETE CASCADE ON UPDATE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS usuarios (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL,
+            apellido TEXT NOT NULL,
+            usuario TEXT NOT NULL UNIQUE,
+            contraseña TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS secuencia_pedidos (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            ultimo INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS solicitudes_pedido (
+            usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+            clave TEXT NOT NULL,
+            huella TEXT NOT NULL,
+            respuesta TEXT NOT NULL,
+            PRIMARY KEY (usuario_id, clave)
+        );
+    `);
+    migrateOrders(db);
+    migrateTenancy(db);
+    migrateCash(db);
+    migrateAudit(db);
+    migrateBranding(db);
+    migratePromotions(db);
+    if (!db.prepare("PRAGMA table_info(orden_items)").all().some(c => c.name === "producto_nombre")) {
+        db.exec(`
+            ALTER TABLE orden_items ADD COLUMN producto_nombre TEXT;
+            ALTER TABLE orden_items ADD COLUMN categoria_nombre TEXT;
+            UPDATE orden_items AS i SET (producto_nombre, categoria_nombre) = (
+                SELECT p.nombre, c.etiqueta FROM productos p JOIN categorias c ON c.id=p.categoria_id
+                WHERE p.id=i.producto_id
+            );
+        `);
+    }
+    db.exec(`
+        INSERT OR IGNORE INTO secuencia_pedidos
+            SELECT 1, COALESCE(MAX(numero_pedido), 0) FROM ordenes;
+    `);
+    db.exec(`
+        CREATE INDEX IF NOT EXISTS ordenes_restaurante_numero ON ordenes(restaurante_id, numero_pedido);
+        CREATE INDEX IF NOT EXISTS usuarios_restaurante ON usuarios(restaurante_id, id);
+    `);
+    const passwords = db.prepare("SELECT id, contraseña FROM usuarios").all();
+    const update = db.prepare("UPDATE usuarios SET contraseña = ? WHERE id = ?");
+    for (const user of passwords) {
+        if (/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/.test(user.contraseña)) continue;
+        const salt = randomBytes(16).toString("hex");
+        const hash = scryptSync(user.contraseña, salt, 64).toString("hex");
+        update.run(`scrypt$${salt}$${hash}`, user.id);
+    }
+}
+
 async function openDatabase({ dbPath, seedPath, bootstrap, requireNewOwner }) {
     mkdirSync(dirname(dbPath), { recursive: true });
     if (seedPath) {
@@ -103,71 +172,8 @@ async function openDatabase({ dbPath, seedPath, bootstrap, requireNewOwner }) {
         const db = await orm.em.getConnection().getNativeClient();
         db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
         transaction(db, () => {
-            db.exec(`
-                CREATE TABLE IF NOT EXISTS categorias (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    nombre TEXT NOT NULL UNIQUE,
-                    activa INTEGER NOT NULL DEFAULT 1
-                );
-                CREATE TABLE IF NOT EXISTS productos (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    nombre TEXT NOT NULL,
-                    precio REAL NOT NULL,
-                    descripcion TEXT,
-                    categoria_id INTEGER NOT NULL REFERENCES categorias(id)
-                        ON DELETE CASCADE ON UPDATE CASCADE
-                );
-                CREATE TABLE IF NOT EXISTS usuarios (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    nombre TEXT NOT NULL,
-                    apellido TEXT NOT NULL,
-                    usuario TEXT NOT NULL UNIQUE,
-                    contraseña TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS secuencia_pedidos (
-                    id INTEGER PRIMARY KEY CHECK (id = 1),
-                    ultimo INTEGER NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS solicitudes_pedido (
-                    usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
-                    clave TEXT NOT NULL,
-                    huella TEXT NOT NULL,
-                    respuesta TEXT NOT NULL,
-                    PRIMARY KEY (usuario_id, clave)
-                );
-            `);
-            migrateOrders(db);
-            migrateTenancy(db, bootstrap, requireNewOwner);
-            migrateCash(db);
-            migrateAudit(db);
-            migrateBranding(db);
-            migratePromotions(db);
-            if (!db.prepare("PRAGMA table_info(orden_items)").all().some(c => c.name === "producto_nombre")) {
-                db.exec(`
-                    ALTER TABLE orden_items ADD COLUMN producto_nombre TEXT;
-                    ALTER TABLE orden_items ADD COLUMN categoria_nombre TEXT;
-                    UPDATE orden_items AS i SET (producto_nombre, categoria_nombre) = (
-                        SELECT p.nombre, c.etiqueta FROM productos p JOIN categorias c ON c.id=p.categoria_id
-                        WHERE p.id=i.producto_id
-                    );
-                `);
-            }
-            db.exec(`
-                INSERT OR IGNORE INTO secuencia_pedidos
-                    SELECT 1, COALESCE(MAX(numero_pedido), 0) FROM ordenes;
-            `);
-            db.exec(`
-                CREATE INDEX IF NOT EXISTS ordenes_restaurante_numero ON ordenes(restaurante_id, numero_pedido);
-                CREATE INDEX IF NOT EXISTS usuarios_restaurante ON usuarios(restaurante_id, id);
-            `);
-            const passwords = db.prepare("SELECT id, contraseña FROM usuarios").all();
-            const update = db.prepare("UPDATE usuarios SET contraseña = ? WHERE id = ?");
-            for (const user of passwords) {
-                if (/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/.test(user.contraseña)) continue;
-                const salt = randomBytes(16).toString("hex");
-                const hash = scryptSync(user.contraseña, salt, 64).toString("hex");
-                update.run(`scrypt$${salt}$${hash}`, user.id);
-            }
+            migrate(db, initializeSchema);
+            ensureOwner(db, bootstrap, requireNewOwner);
         });
         return { db, orm };
     } catch (error) {
